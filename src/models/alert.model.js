@@ -30,7 +30,6 @@ const getAll = async (empresa_uuid, filters = {}) => {
 
   const params = [empresa_uuid];
 
-  // cada filtro só entra na query se a pessoa escolheu alguma coisa
   if (filters.data) {
     query += " AND DATE(a.criado_em) = ?";
     params.push(filters.data);
@@ -65,7 +64,6 @@ const getAll = async (empresa_uuid, filters = {}) => {
 
   const alerts = await database.execute(query, params);
 
-  // usuários da empresa, para o select "Resolvido por"
   const usuarios = await database.execute(
     `SELECT BIN_TO_UUID(uuid) AS uuid, nome
      FROM usuario
@@ -80,10 +78,6 @@ const getAll = async (empresa_uuid, filters = {}) => {
   };
 };
 
-// Marca o alerta como resolvido pelo usuário escolhido.
-// - o IN (...) garante que o alerta é de uma instância da empresa
-// - empresa_uuid é gravado junto com responsavel porque a chave estrangeira usa os dois
-// - status <> 0 impede resolver um alerta que já está resolvido
 const alterResolvidoPor = async (resolvido_por, empresa_uuid, uuid) => {
   const query = `
     UPDATE alerta
