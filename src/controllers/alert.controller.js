@@ -1,7 +1,8 @@
 import alertModel from "../models/alert.model.js";
 
 async function listar(req, res) {
-    const companyUUID = req.companyUUID || req.query?.empresa_uuid;
+    // a empresa vem do token (verifyJWT), não do que o navegador manda
+    const companyUUID = req.companyUUID;
     const responseBody = {
         message: ""
     };
@@ -12,17 +13,17 @@ async function listar(req, res) {
     }
 
     const filters = {
-        data: req.query?.data,
-        instancia: req.query?.instancia,
-        componente: req.query?.componente,
-        severidade: req.query?.severidade,
-        status: req.query?.status,
-        resolvido_por: req.query?.resolvido_por
+        data: req.query.data,
+        instancia: req.query.instancia,
+        componente: req.query.componente,
+        severidade: req.query.severidade,
+        status: req.query.status,
+        resolvido_por: req.query.resolvido_por
     };
 
     try {
         const resultado = await alertModel.getAll(companyUUID, filters);
-        console.log("[listar] alertas:", resultado.alerts.length, "usuarios:", resultado.usuarios.length);
+
         return res.status(200).json({
             data: resultado
         });
@@ -35,7 +36,7 @@ async function listar(req, res) {
 
 async function resolver(req, res) {
     const { uuid, resolvido_por } = req.body;
-    const empresa_uuid = req.body?.empresa_uuid || req.companyUUID;
+    const empresa_uuid = req.companyUUID;
     const responseBody = {
         message: ""
     };
@@ -56,9 +57,10 @@ async function resolver(req, res) {
     try {
         const response = await alertModel.alterResolvidoPor(resolvido_por, empresa_uuid, uuid);
 
+        // se nenhuma linha mudou, o alerta não existe, é de outra empresa ou já estava resolvido
         if (response.affectedRows !== 1) {
-            responseBody.message = "Não foi possível atualizar o alerta. Tente novamente mais tarde";
-            return res.status(500).json(responseBody);
+            responseBody.message = "Alerta não encontrado ou já resolvido";
+            return res.status(404).json(responseBody);
         }
 
         responseBody.message = "Alerta resolvido com sucesso!";

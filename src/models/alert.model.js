@@ -30,6 +30,7 @@ const getAll = async (empresa_uuid, filters = {}) => {
 
   const params = [empresa_uuid];
 
+  // cada filtro só entra na query se a pessoa escolheu alguma coisa
   if (filters.data) {
     query += " AND DATE(a.criado_em) = ?";
     params.push(filters.data);
@@ -50,7 +51,7 @@ const getAll = async (empresa_uuid, filters = {}) => {
     params.push(filters.severidade);
   }
 
-  if (filters.status !== undefined && filters.status !== null && filters.status !== "" && filters.status !== "Todos") {
+  if (filters.status && filters.status !== "Todos") {
     query += " AND a.status = ?";
     params.push(filters.status);
   }
@@ -62,10 +63,10 @@ const getAll = async (empresa_uuid, filters = {}) => {
 
   query += " ORDER BY a.criado_em DESC;";
 
-  console.log("[SQL EM USO]", query, params);
-  const [alerts] = await database.execute(query, params);
+  const alerts = await database.execute(query, params);
 
-  const [usuarios] = await database.execute(
+  // usuários da empresa, para o select "Resolvido por"
+  const usuarios = await database.execute(
     `SELECT BIN_TO_UUID(uuid) AS uuid, nome
      FROM usuario
      WHERE empresa_uuid = UUID_TO_BIN(?) AND deletado_em IS NULL
@@ -79,18 +80,28 @@ const getAll = async (empresa_uuid, filters = {}) => {
   };
 };
 
+// Marca o alerta como resolvido pelo usuário escolhido.
+// - o IN (...) garante que o alerta é de uma instância da empresa
+// - empresa_uuid é gravado junto com responsavel porque a chave estrangeira usa os dois
+// - status <> 0 impede resolver um alerta que já está resolvido
 const alterResolvidoPor = async (resolvido_por, empresa_uuid, uuid) => {
   const query = `
     UPDATE alerta
     SET
       status = 0,
       responsavel = UUID_TO_BIN(?),
+      empresa_uuid = UUID_TO_BIN(?),
       data_hora_resolvido = CURRENT_TIMESTAMP()
-    WHERE uuid = UUID_TO_BIN(?) 
-    AND empresa_uuid = UUID_TO_BIN(?)
-    AND status <> 0;
+    WHERE uuid = UUID_TO_BIN(?)
+      AND status <> 0
+      AND instancia_tem_componente_instancia_uuid IN (
+        SELECT i.uuid
+        FROM instancia i
+        JOIN microsservico m ON i.microsservico_uuid = m.uuid
+        WHERE m.empresa_uuid = UUID_TO_BIN(?)
+      );
   `;
-  const [result] = await database.execute(query, [resolvido_por, empresa_uuid, uuid]);
+  const result = await database.execute(query, [resolvido_por, empresa_uuid, uuid, empresa_uuid]);
   return result;
 };
 
