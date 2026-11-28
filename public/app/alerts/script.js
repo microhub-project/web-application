@@ -1,6 +1,5 @@
 const API_BASE = window.location.port === "3333" ? "" : "http://localhost:3333";
 
-// usuários que vêm da API (usados nos selects de "Resolvido por")
 let listaUsuarios = [];
 let filtrosPreenchidos = false;
 
@@ -10,7 +9,6 @@ function mostrarAviso(mensagem, tipo) {
     }
 }
 
-// converte a data do banco para o horário de São Paulo
 function formatarDataHora(valor) {
     if (!valor) {
         return "—";
@@ -19,13 +17,11 @@ function formatarDataHora(valor) {
     return data.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
 
-// devolve só o dia (dd/mm/aaaa), usado para saber se foi resolvido hoje
 function pegarDia(valor) {
     const data = new Date(valor);
     return data.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
 
-// o usuário digita dd/mm/aa e o banco espera aaaa-mm-dd
 function converterData(texto) {
     const partes = texto.split("/");
     if (partes.length !== 3) {
@@ -58,7 +54,6 @@ function atualizarDataHora() {
     });
 }
 
-// ---------- filtros ----------
 
 function obterFiltros() {
     const filtros = {};
@@ -80,7 +75,6 @@ function obterFiltros() {
     return filtros;
 }
 
-// recebe o id do select e uma lista de { valor, texto }
 function preencherSelect(id, opcoes) {
     const select = document.getElementById(id);
     const valorAtual = select.value;
@@ -90,7 +84,6 @@ function preencherSelect(id, opcoes) {
         select.innerHTML += `<option value="${opcoes[i].valor}">${opcoes[i].texto}</option>`;
     }
 
-    // mantém o que a pessoa tinha escolhido
     select.value = valorAtual;
     if (select.value === "") {
         select.value = "Todos";
@@ -98,7 +91,6 @@ function preencherSelect(id, opcoes) {
 }
 
 function preencherFiltros(alertas) {
-    // instância, componente, severidade e status só precisam ser preenchidos uma vez
     if (filtrosPreenchidos === false && alertas.length > 0) {
         const instancias = [];
         const componentes = [];
@@ -139,15 +131,12 @@ function preencherFiltros(alertas) {
         filtrosPreenchidos = true;
     }
 
-    // o filtro "Resolvido por" usa a lista de usuários
     const opcoesUsuario = [];
     for (let i = 0; i < listaUsuarios.length; i++) {
         opcoesUsuario.push({ valor: listaUsuarios[i].uuid, texto: listaUsuarios[i].nome });
     }
     preencherSelect("filtro-resolvido-por", opcoesUsuario);
 }
-
-// ---------- cards do topo ----------
 
 function atualizarKpis(alertas) {
     const hoje = pegarDia(new Date());
@@ -161,7 +150,6 @@ function atualizarKpis(alertas) {
         const alerta = alertas[i];
 
         if (alerta.status === 0) {
-            // resolvido: conta se foi resolvido hoje
             if (alerta.data_hora_resolvido && pegarDia(alerta.data_hora_resolvido) === hoje) {
                 resolvidosHoje++;
             }
@@ -178,7 +166,6 @@ function atualizarKpis(alertas) {
     document.getElementById("valor-resolvidos").textContent = resolvidosHoje;
 }
 
-// ---------- chamadas na API ----------
 
 async function getAlerts() {
     const token = sessionStorage.getItem("JWT_TOKEN");
@@ -226,7 +213,6 @@ async function getAlerts() {
     }
 }
 
-// chamada pelo onchange do select de "Resolvido por"
 async function resolverAlerta(alertUuid, select) {
     const usuarioUuid = select.value;
     if (usuarioUuid === "") {
@@ -267,8 +253,6 @@ async function resolverAlerta(alertUuid, select) {
     }
 }
 
-// ---------- montar a tela ----------
-
 function criarBadgeSeveridade(prioridade) {
     if (prioridade === 3) {
         return `<span class="inline-flex items-center justify-center gap-1 px-2 py-0.5 bg-pink-100 text-red-700 border border-red-700 rounded-xl font-medium text-[10px]"><i class="ph-fill ph-circle text-[6px]"></i>Crítico</span>`;
@@ -286,7 +270,6 @@ function criarBadgeStatus(resolvido) {
     return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-blue-100 text-blue-800 border border-blue-800 rounded-xl font-medium">Ativo</span>`;
 }
 
-// select com todos os usuários da empresa
 function criarSelectUsuarios(alertUuid, classes) {
     let html = `<select onchange="resolverAlerta('${alertUuid}', this)" class="${classes}">`;
     html += '<option value="">Selecionar</option>';
@@ -299,7 +282,6 @@ function criarSelectUsuarios(alertUuid, classes) {
     return html;
 }
 
-// se não tem responsável, quem resolveu foi o sistema
 function pegarNomeResponsavel(alerta) {
     if (!alerta.resolvido_por) {
         return "Resolvido pelo sistema";
@@ -347,7 +329,6 @@ function renderAlerts(alertas) {
                </div>`;
         }
 
-        // card (celular)
         cardsHtml += `
             <div class="bg-slate-50 border border-blue-900 rounded-2xl p-4 shadow-sm flex flex-col gap-3 text-xs text-slate-700">
                 <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
@@ -387,7 +368,6 @@ function renderAlerts(alertas) {
             </div>
         `;
 
-        // linha da tabela (computador)
         linhasHtml += `
             <div class="grid grid-cols-12 gap-2 py-4 text-xs items-center text-slate-700">
                 <div class="col-span-2 break-words leading-tight">${criadoEm}</div>
@@ -407,8 +387,6 @@ function renderAlerts(alertas) {
     tableBody.innerHTML = linhasHtml;
 }
 
-// ---------- quando a página abre ----------
-
 document.addEventListener("DOMContentLoaded", function () {
     const idsFiltros = [
         "filtro-data",
@@ -419,16 +397,13 @@ document.addEventListener("DOMContentLoaded", function () {
         "filtro-resolvido-por"
     ];
 
-    // quando mudar qualquer filtro, busca os alertas de novo
     for (let i = 0; i < idsFiltros.length; i++) {
         document.getElementById(idsFiltros[i]).addEventListener("change", getAlerts);
     }
 
     getAlerts();
 
-    // atualiza sozinho a cada 30 segundos
     setInterval(function () {
-        // não atualiza se a pessoa estiver com um select aberto
         if (document.activeElement.tagName === "SELECT") {
             return;
         }
