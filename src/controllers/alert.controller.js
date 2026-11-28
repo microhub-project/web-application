@@ -1,7 +1,6 @@
 import alertModel from "../models/alert.model.js";
 
 async function listar(req, res) {
-    // a empresa vem do token (verifyJWT), não do que o navegador manda
     const companyUUID = req.companyUUID;
     const responseBody = {
         message: ""
@@ -57,7 +56,6 @@ async function resolver(req, res) {
     try {
         const response = await alertModel.alterResolvidoPor(resolvido_por, empresa_uuid, uuid);
 
-        // se nenhuma linha mudou, o alerta não existe, é de outra empresa ou já estava resolvido
         if (response.affectedRows !== 1) {
             responseBody.message = "Alerta não encontrado ou já resolvido";
             return res.status(404).json(responseBody);
