@@ -85,7 +85,7 @@ const getResumoAlertas = async (empresa_uuid) => {
     SELECT
       COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 2 THEN a.uuid END) AS criticos_ativos,
       COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 1 THEN a.uuid END) AS atencao_ativos,
-      COUNT(CASE WHEN a.status = 3 AND DATE(a.data_hora_resolvido) = CURDATE() THEN a.uuid END) AS resolvidos_hoje
+      COUNT(CASE WHEN a.status = 0 AND DATE(a.data_hora_resolvido) = CURDATE() THEN a.uuid END) AS resolvidos_hoje
     FROM alerta a
     JOIN instancia i ON i.uuid = a.instancia_tem_componente_instancia_uuid
     JOIN microsservico m ON m.uuid = i.microsservico_uuid
@@ -102,11 +102,11 @@ const alterResponsavel = async (responsavel, empresa_uuid, uuid) => {
   const query = `
     UPDATE alerta
     SET
-      status = 2,
+      status = 1,
       responsavel = UUID_TO_BIN(?),
       empresa_uuid = UUID_TO_BIN(?)
     WHERE uuid = UUID_TO_BIN(?)
-      AND status = 1
+      AND status = 2
       AND instancia_tem_componente_instancia_uuid IN (
         SELECT i.uuid
         FROM instancia i
@@ -123,10 +123,10 @@ const concluirAlerta = async (empresa_uuid, uuid) => {
   const query = `
     UPDATE alerta
     SET
-      status = 3,
+      status = 0,
       data_hora_resolvido = CURRENT_TIMESTAMP()
     WHERE uuid = UUID_TO_BIN(?)
-      AND status = 2
+      AND status = 1
       AND responsavel IS NOT NULL
       AND instancia_tem_componente_instancia_uuid IN (
         SELECT i.uuid
@@ -143,22 +143,26 @@ const concluirAlerta = async (empresa_uuid, uuid) => {
 const getRanking = async (empresa_uuid) => {
   const query = `
     SELECT
-      COALESCE(i.nome, BIN_TO_UUID(i.uuid)) AS instancia,
-      COUNT(a.uuid) AS total,
-      COUNT(CASE WHEN a.prioridade = 2 THEN a.uuid END) AS criticos,
-      COUNT(CASE WHEN a.prioridade = 1 THEN a.uuid END) AS atencao,
-      COUNT(CASE WHEN a.status IN (1, 2) THEN a.uuid END) AS ativos
+      BIN_TO_UUID(u.uuid) AS uuid,
+      u.nome,
+      COUNT(a.uuid) AS total
     FROM alerta a
-    JOIN instancia i
-      ON a.instancia_tem_componente_instancia_uuid = i.uuid
-    JOIN microsservico m
-      ON i.microsservico_uuid = m.uuid
-    WHERE m.empresa_uuid = UUID_TO_BIN(?)
-      AND i.deletado_em IS NULL
+    JOIN usuario u
+      ON a.responsavel = u.uuid
+     AND a.empresa_uuid = u.empresa_uuid
+    WHERE a.status = 0
+      AND a.responsavel IS NOT NULL
       AND a.prioridade IN (1, 2)
-      AND a.criado_em >= NOW() - INTERVAL 30 DAY
-    GROUP BY i.uuid, i.nome
-    ORDER BY total DESC, ativos DESC, instancia ASC
+      AND a.data_hora_resolvido >= DATE_SUB(NOW(), INTERVAL 31 DAY)
+      AND a.instancia_tem_componente_instancia_uuid IN (
+        SELECT i.uuid
+        FROM instancia i
+        JOIN microsservico m ON i.microsservico_uuid = m.uuid
+        WHERE m.empresa_uuid = UUID_TO_BIN(?)
+          AND i.deletado_em IS NULL
+      )
+    GROUP BY u.uuid, u.nome
+    ORDER BY total DESC, u.nome ASC
     LIMIT 3;
   `;
   const ranking = await database.execute(query, [empresa_uuid]);
