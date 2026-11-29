@@ -17,12 +17,7 @@ const dadosExemplo = {
 
   alertas: { criticosAtivos: 2, atencaoAtivos: 2, em30Dias: 112 },
 
-  componentes: [
-    { nome: 'CPU', ativos: 2, em30Dias: 45 },
-    { nome: 'RAM', ativos: 1, em30Dias: 32 },
-    { nome: 'Upload', ativos: 1, em30Dias: 18 },
-    { nome: 'Download', ativos: 0, em30Dias: 17 }
-  ],
+  componenteMaisAlertado: { nome: 'CPU', total: 45, percentual: 40 },
 
   alertasAtivos: [
     { severidade: 'critico', instanciaUuid: 'uuid-1', instancia: 'pagamento-01', componente: 'CPU', valor: 94, unidade: '%', criadoEm: minutosAtras(12) },
@@ -161,28 +156,29 @@ function renderizarCardAlertas(alertas) {
   rodape.classList.toggle('border-slate-300', !temAlerta);
 }
 
-function renderizarCardsComponentes(componentes) {
-  const area = document.getElementById('cards-componentes');
+function renderizarCardMaisAlertado(componente) {
+  const icone = document.getElementById('icone-mais-alertado');
+  const valor = document.getElementById('valor-mais-alertado');
+  const detalhe = document.getElementById('detalhe-mais-alertado');
+  const barra = document.getElementById('barra-mais-alertado');
 
-  area.innerHTML = componentes.map(function (c) {
-    const zerado = c.ativos === 0;
-    const icone = iconePorComponente[c.nome] || 'ph-question';
+  if (!componente) {
+    valor.innerText = '—';
+    detalhe.innerText = 'Sem alertas';
+    barra.style.width = '0%';
+    valor.classList.add('text-slate-400');
+    valor.classList.remove('text-red-700');
+    return;
+  }
 
-    const fundo = zerado ? 'bg-slate-200' : 'bg-blue-50';
-    const visual = `${fundo} border-blue-900 text-blue-900`;
-    const corValor = zerado ? 'text-slate-400' : 'text-red-700';
+  const nomeDoIcone = iconePorComponente[componente.nome] || 'ph-question';
+  icone.className = `ph-bold ${nomeDoIcone} absolute top-3 right-3 text-lg p-2 rounded border border-current`;
 
-    return `
-      <div class="rounded-xl border ${visual} overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
-        <div class="relative flex-1 flex flex-col items-center justify-center pt-12 pb-3 px-4">
-          <h2 class="absolute top-4 left-5 text-lg font-bold">${escapeHtml(c.nome)}</h2>
-          <i class="ph-bold ${icone} absolute top-3 right-3 text-lg p-2 rounded border border-current"></i>
-          <p class="text-6xl font-medium leading-none ${corValor}">${c.ativos}</p>
-          <p class="text-base mt-3 ${corValor}">${plural(c.ativos, 'alerta ativo', 'alertas ativos')}</p>
-        </div>
-        <p class="text-center text-xl py-2 bg-slate-200 text-slate-600 border-t border-slate-300">${c.em30Dias} em 30 dias</p>
-      </div>`;
-  }).join('');
+  valor.innerText = componente.nome;
+  detalhe.innerText = `${componente.total} ${plural(componente.total, 'alerta', 'alertas')} • ${componente.percentual}%`;
+  barra.style.width = `${componente.percentual}%`;
+  valor.classList.add('text-red-700');
+  valor.classList.remove('text-slate-400');
 }
 
 function formatarDuracao(dataIso) {
@@ -469,7 +465,7 @@ function renderizarGraficoComponente(itens) {
 function renderizarPainel(dados) {
   renderizarCabecalho(dados);
   renderizarCardAlertas(dados.alertas);
-  renderizarCardsComponentes(dados.componentes);
+  renderizarCardMaisAlertado(dados.componenteMaisAlertado);
   renderizarTabelaAlertas(dados.alertasAtivos);
   renderizarAlertasPorInstancia(dados.alertasPorInstancia);
   renderizarGraficoVolume(dados.volume7Dias);

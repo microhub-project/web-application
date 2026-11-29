@@ -29,7 +29,18 @@ async function carregar(req, res) {
     const somaTop4 = top4.reduce(function (soma, c) {
       return soma + Number(c.em_30_dias);
     }, 0);
-    const outros = Number(resumo.em_30_dias) - somaTop4;
+    const totalEm30Dias = Number(resumo.em_30_dias);
+    const outros = totalEm30Dias - somaTop4;
+
+    let componenteMaisAlertado = null;
+    if (top4.length > 0 && Number(top4[0].em_30_dias) > 0) {
+      const alertasDoPrimeiro = Number(top4[0].em_30_dias);
+      componenteMaisAlertado = {
+        nome: nomeCurto[top4[0].componente] || top4[0].componente,
+        total: alertasDoPrimeiro,
+        percentual: Math.round((alertasDoPrimeiro / totalEm30Dias) * 100)
+      };
+    }
 
     return res.status(200).json({
       totalInstancias: Number(totalInstancias),
@@ -37,34 +48,28 @@ async function carregar(req, res) {
       alertas: {
         criticosAtivos: Number(resumo.criticos_ativos),
         atencaoAtivos: Number(resumo.atencao_ativos),
-        em30Dias: Number(resumo.em_30_dias)
+        em30Dias: totalEm30Dias
       },
 
-      componentes: top4.map(function (c) {
-        return {
-        nome: nomeCurto[c.componente] || c.componente,
-        ativos: Number(c.ativos),
-        em30Dias: Number(c.em_30_dias)
-        };
-      }),
+      componenteMaisAlertado: componenteMaisAlertado,
 
       alertasAtivos: ativos.map(function (a) {
         return {
-        severidade: a.prioridade === 2 ? "critico" : "atencao",
-        instanciaUuid: a.instancia_uuid,
-        instancia: a.instancia,
-        componente: nomeCurto[a.componente] || a.componente,
-        valor: Number(a.valor_detectado),
-        unidade: a.unidade_medida,
-        criadoEm: a.criado_em
+          severidade: a.prioridade === 2 ? "critico" : "atencao",
+          instanciaUuid: a.instancia_uuid,
+          instancia: a.instancia,
+          componente: nomeCurto[a.componente] || a.componente,
+          valor: Number(a.valor_detectado),
+          unidade: a.unidade_medida,
+          criadoEm: a.criado_em
         };
       }),
 
       alertasPorComponente: [
         ...top4.map(function (c) {
-        return {
-          nome: nomeCurto[c.componente] || c.componente,
-          total: Number(c.em_30_dias)
+          return {
+            nome: nomeCurto[c.componente] || c.componente,
+            total: Number(c.em_30_dias)
           };
         }),
         ...(outros > 0 ? [{ nome: "Outros", total: outros }] : [])
@@ -72,19 +77,19 @@ async function carregar(req, res) {
 
       alertasPorInstancia: porInstancia.map(function (i) {
         return {
-        instancia: i.instancia,
-        total: Number(i.em_30_dias),
-        criticos: Number(i.criticos),
-        atencao: Number(i.atencao)
+          instancia: i.instancia,
+          total: Number(i.em_30_dias),
+          criticos: Number(i.criticos),
+          atencao: Number(i.atencao)
         };
       }),
 
       volume7Dias: volume.map(function (v) {
         return {
-        dia: v.dia,
-        criticos: Number(v.criticos),
-        atencao: Number(v.atencao),
-        resolvidos: Number(v.resolvidos)
+          dia: v.dia,
+          criticos: Number(v.criticos),
+          atencao: Number(v.atencao),
+          resolvidos: Number(v.resolvidos)
         };
       })
     });
