@@ -26,6 +26,7 @@ async function carregar(req, res) {
     const ativos = await dashboardModel.getAlertasAtivos(companyUUID);
     const porInstancia = await dashboardModel.getAlertasPorInstancia(companyUUID);
     const volume = await dashboardModel.getVolume7Dias(companyUUID);
+    const resolvidosPelaEquipe = Number(await dashboardModel.getResolvidosPelaEquipe(companyUUID));
 
     const somaTop4 = top4.reduce(function (soma, c) {
       return soma + Number(c.em_30_dias);
@@ -59,6 +60,15 @@ async function carregar(req, res) {
       percentualVariacao = Math.round(((ultimos7Dias - semanaAnterior) / semanaAnterior) * 100);
     }
 
+    const capacidadePorDia = resolvidosPelaEquipe / 30;
+    const capacidadeMedia = Math.round(capacidadePorDia * 10) / 10;
+
+    const paraEquipe7Dias = Number(resumo.para_equipe_7_dias);
+    let percentualCarga = null;
+    if (capacidadePorDia > 0) {
+      percentualCarga = Math.round((paraEquipe7Dias / (capacidadePorDia * 7)) * 100);
+    }
+
     return res.status(200).json({
       totalInstancias: Number(totalInstancias),
 
@@ -76,6 +86,11 @@ async function carregar(req, res) {
         atual: ultimos7Dias,
         anterior: semanaAnterior,
         percentual: percentualVariacao
+      },
+
+      cargaEquipe: {
+        chegaram: paraEquipe7Dias,
+        percentual: percentualCarga
       },
 
       alertasAtivos: ativos.map(function (a) {
@@ -113,10 +128,11 @@ async function carregar(req, res) {
         return {
           dia: v.dia,
           criticos: Number(v.criticos),
-          atencao: Number(v.atencao),
-          resolvidos: Number(v.resolvidos)
+          atencao: Number(v.atencao)
         };
-      })
+      }),
+
+      capacidadeMedia: capacidadeMedia
     });
   } catch (e) {
     console.error(e);

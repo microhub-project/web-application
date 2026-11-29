@@ -23,6 +23,8 @@ const dadosExemplo = {
 
   variacaoSemanal: { atual: 44, anterior: 35, percentual: 26 },
 
+  cargaEquipe: { chegaram: 44, percentual: 131 },
+
   alertasAtivos: [
     { severidade: 'critico', instanciaUuid: 'uuid-1', instancia: 'pagamento-01', componente: 'CPU', valor: 94, unidade: '%', criadoEm: minutosAtras(12) },
     { severidade: 'atencao', instanciaUuid: 'uuid-2', instancia: 'notificação-01', componente: 'RAM', valor: 88, unidade: '%', criadoEm: minutosAtras(24) },
@@ -37,14 +39,16 @@ const dadosExemplo = {
   ],
 
   volume7Dias: [
-    { dia: diaRelativo(6), criticos: 5, atencao: 3, resolvidos: 4 },
-    { dia: diaRelativo(5), criticos: 4, atencao: 2, resolvidos: 5 },
-    { dia: diaRelativo(4), criticos: 2, atencao: 1, resolvidos: 3 },
-    { dia: diaRelativo(3), criticos: 4, atencao: 3, resolvidos: 5 },
-    { dia: diaRelativo(2), criticos: 2, atencao: 2, resolvidos: 3 },
-    { dia: diaRelativo(1), criticos: 5, atencao: 3, resolvidos: 4 },
-    { dia: diaRelativo(0), criticos: 1, atencao: 2, resolvidos: 1 }
+    { dia: diaRelativo(6), criticos: 5, atencao: 3 },
+    { dia: diaRelativo(5), criticos: 4, atencao: 2 },
+    { dia: diaRelativo(4), criticos: 2, atencao: 1 },
+    { dia: diaRelativo(3), criticos: 4, atencao: 3 },
+    { dia: diaRelativo(2), criticos: 2, atencao: 2 },
+    { dia: diaRelativo(1), criticos: 5, atencao: 3 },
+    { dia: diaRelativo(0), criticos: 1, atencao: 2 }
   ],
+
+  capacidadeMedia: 4.8,
 
   alertasPorComponente: [
     { nome: 'CPU', total: 23 },
@@ -236,6 +240,52 @@ function renderizarCardVariacao(variacao) {
   icone.className = `ph-bold ${nomeDoIcone} absolute top-3 right-3 text-lg p-2 rounded border border-current`;
 }
 
+function renderizarCardCarga(carga) {
+  const card = document.getElementById('card-carga');
+  const valor = document.getElementById('valor-carga');
+  const status = document.getElementById('status-carga');
+  const barra = document.getElementById('barra-carga');
+
+  card.classList.remove('bg-red-50', 'border-red-700', 'text-red-700');
+  card.classList.add('bg-blue-50', 'border-blue-900', 'text-blue-900');
+  valor.classList.remove('text-slate-400', 'text-red-700', 'text-green-700');
+  barra.classList.remove('bg-red-600', 'bg-green-600');
+  status.classList.remove('text-red-700', 'text-green-700', 'font-bold');
+  status.classList.add('text-slate-600');
+
+  if (carga.percentual === null) {
+    valor.innerText = '—';
+    status.innerText = 'Sem dados da equipe';
+    barra.style.width = '0%';
+    valor.classList.add('text-slate-400');
+    return;
+  }
+
+  valor.innerText = `${carga.percentual}%`;
+
+  let largura = (carga.percentual / 150) * 100;
+  if (largura > 100) {
+    largura = 100;
+  }
+  barra.style.width = `${largura}%`;
+
+  if (carga.percentual > 100) {
+    status.innerHTML = '<i class="ph-bold ph-warning"></i> Sobrecarga';
+    status.classList.remove('text-slate-600');
+    status.classList.add('text-red-700', 'font-bold');
+    valor.classList.add('text-red-700');
+    barra.classList.add('bg-red-600');
+    card.classList.remove('bg-blue-50', 'border-blue-900', 'text-blue-900');
+    card.classList.add('bg-red-50', 'border-red-700', 'text-red-700');
+  } else {
+    status.innerHTML = '<i class="ph-bold ph-check-circle"></i> Dentro da capacidade';
+    status.classList.remove('text-slate-600');
+    status.classList.add('text-green-700');
+    valor.classList.add('text-green-700');
+    barra.classList.add('bg-green-600');
+  }
+}
+
 function formatarDuracao(dataIso) {
   const minutos = Math.max(0, Math.floor((Date.now() - new Date(dataIso).getTime()) / 60000));
 
@@ -376,11 +426,11 @@ const pluginNumeroNasBarras = {
   }
 };
 
-function topoDoEixo(volume) {
-  const maiores = volume.map(function (v) {
-    return Math.max(v.criticos + v.atencao, v.resolvidos);
+function topoDoEixo(volume, capacidade) {
+  const totais = volume.map(function (v) {
+    return v.criticos + v.atencao;
   });
-  return Math.max(...maiores) + 1;
+  return Math.max(capacidade, ...totais) + 1;
 }
 
 function rotuloDoDia(diaIso) {
@@ -393,11 +443,13 @@ function rotuloDoDia(diaIso) {
 const corCriticoParcial = '#f2a5a1';
 const corAtencaoParcial = '#f9e49c';
 
-function renderizarGraficoVolume(volume) {
+function renderizarGraficoVolume(volume, capacidade) {
   const canvas = document.getElementById('grafico-volume');
   if (!canvas) return;
 
   const indiceHoje = volume.length - 1;
+
+  document.getElementById('legenda-capacidade').innerText = capacidade.toLocaleString('pt-BR');
 
   const ultimoDia = new Date(`${volume[indiceHoje].dia}T00:00:00`);
   document.getElementById('subtitulo-volume').innerText =
@@ -423,14 +475,9 @@ function renderizarGraficoVolume(volume) {
         borderRadius: 3, barPercentage: 0.55, order: 2
       },
       {
-        type: 'line', label: 'Resolvidos por dia', data: volume.map(function (v) { return v.resolvidos; }),
-        borderColor: '#1e293b', borderWidth: 2,
+        type: 'line', label: 'Capacidade média da equipe', data: volume.map(function () { return capacidade; }),
+        borderColor: '#1e293b', borderWidth: 2, borderDash: [6, 4],
         pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 8,
-        segment: {
-          borderDash: function (ctx) {
-            return ctx.p1DataIndex === indiceHoje ? [6, 6] : undefined;
-          }
-        },
         order: 1
       }
     ]
@@ -438,7 +485,7 @@ function renderizarGraficoVolume(volume) {
 
   if (graficoVolume) {
     graficoVolume.data = dados;
-    graficoVolume.options.scales.y.suggestedMax = topoDoEixo(volume);
+    graficoVolume.options.scales.y.suggestedMax = topoDoEixo(volume, capacidade);
     graficoVolume.update();
     return;
   }
@@ -452,7 +499,7 @@ function renderizarGraficoVolume(volume) {
         y: {
           beginAtZero: true,
           stacked: true,
-          suggestedMax: topoDoEixo(volume),
+          suggestedMax: topoDoEixo(volume, capacidade),
           ticks: { precision: 0 },
           grid: { color: '#cbd5e1' }
         },
@@ -523,9 +570,10 @@ function renderizarPainel(dados) {
   renderizarCardMaisAlertado(dados.componenteMaisAlertado);
   renderizarCardPico(dados.horarioDePico);
   renderizarCardVariacao(dados.variacaoSemanal);
+  renderizarCardCarga(dados.cargaEquipe);
   renderizarTabelaAlertas(dados.alertasAtivos);
   renderizarAlertasPorInstancia(dados.alertasPorInstancia);
-  renderizarGraficoVolume(dados.volume7Dias);
+  renderizarGraficoVolume(dados.volume7Dias, dados.capacidadeMedia);
   renderizarGraficoComponente(dados.alertasPorComponente);
 }
 

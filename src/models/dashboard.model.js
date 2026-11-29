@@ -46,7 +46,10 @@ async function getResumoAlertas(empresa_uuid) {
       COUNT(CASE WHEN a.criado_em >= NOW() - INTERVAL 7 DAY THEN a.uuid END) AS ultimos_7_dias,
       COUNT(CASE WHEN a.criado_em >= NOW() - INTERVAL 14 DAY
                   AND a.criado_em < NOW() - INTERVAL 7 DAY
-                 THEN a.uuid END) AS semana_anterior
+                 THEN a.uuid END) AS semana_anterior,
+      COUNT(CASE WHEN a.criado_em >= CURDATE() - INTERVAL 6 DAY
+                  AND NOT (a.status = 3 AND a.responsavel IS NULL)
+                 THEN a.uuid END) AS para_equipe_7_dias
     FROM alerta a
     JOIN instancia i ON i.uuid = a.instancia_tem_componente_instancia_uuid
     JOIN microsservico m ON m.uuid = i.microsservico_uuid
@@ -152,24 +155,33 @@ async function getVolume7Dias(empresa_uuid) {
              COUNT(CASE WHEN prioridade = 1 THEN uuid END) AS atencao
       FROM alertas_da_empresa
       GROUP BY DATE(criado_em)
-    ),
-    resolvidos AS (
-      SELECT DATE(data_hora_resolvido) AS dia, COUNT(uuid) AS total
-      FROM alertas_da_empresa
-      WHERE status = 3 AND data_hora_resolvido IS NOT NULL
-      GROUP BY DATE(data_hora_resolvido)
     )
     SELECT
       DATE_FORMAT(d.dia, '%Y-%m-%d') AS dia,
       COALESCE(c.criticos, 0) AS criticos,
-      COALESCE(c.atencao, 0) AS atencao,
-      COALESCE(r.total, 0) AS resolvidos
+      COALESCE(c.atencao, 0) AS atencao
     FROM dias d
     LEFT JOIN criados c ON c.dia = d.dia
-    LEFT JOIN resolvidos r ON r.dia = d.dia
     ORDER BY d.dia;`;
 
   return await database.execute(query, [empresa_uuid]);
+}
+
+async function getResolvidosPelaEquipe(empresa_uuid) {
+  const query = `
+    SELECT COUNT(a.uuid) AS total
+    FROM alerta a
+    JOIN instancia i ON i.uuid = a.instancia_tem_componente_instancia_uuid
+    JOIN microsservico m ON m.uuid = i.microsservico_uuid
+    WHERE m.empresa_uuid = UUID_TO_BIN(?)
+      AND i.deletado_em IS NULL
+      AND a.prioridade IN (1, 2)
+      AND a.status = 3
+      AND a.responsavel IS NOT NULL
+      AND a.data_hora_resolvido >= NOW() - INTERVAL 30 DAY;`;
+
+  const rows = await database.execute(query, [empresa_uuid]);
+  return rows[0].total;
 }
 
 export default {
@@ -179,5 +191,6 @@ export default {
   getHorarioDePico,
   getAlertasAtivos,
   getAlertasPorInstancia,
-  getVolume7Dias
+  getVolume7Dias,
+  getResolvidosPelaEquipe
 };
