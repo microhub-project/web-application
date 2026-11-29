@@ -250,22 +250,120 @@ const obterTipoAnterior = (tipoAtual, tipos) => {
 
 // RECOMENDAÇÃO HORIZONTAL
 
-const calcularInstanciasHorizontais = (usoMedio) => {
-    if (usoMedio === null || usoMedio <= LIMITE_SUPER_UTILIZACAO) {
+
+const calcularUsoProjetado = (usoAtual, capacidadeAtual, capacidadeNova) => {
+    const capacidadeTotal = Number(capacidadeAtual) + Number(capacidadeNova);
+
+    if (capacidadeTotal <= 0) {
         return null;
     }
 
-    return Math.max(
-        1,
-        Math.ceil(usoMedio / LIMITE_SUPER_UTILIZACAO) - 1
+    return Number((
+        Number(usoAtual) * Number(capacidadeAtual) / capacidadeTotal
+    ).toFixed(2));
+};
+
+// RECOMENDAÇÃO HORIZONTAL
+
+const obterTipoHorizontal = (tipoAtual, tipos, metricas) => {
+    const cpu = metricas.find(metrica =>
+        metrica.componente === "cpu_percent"
     );
+
+    const ram = metricas.find(metrica =>
+        metrica.componente === "ram_percent"
+    );
+
+    if (!cpu || !ram) {
+        return null;
+    }
+
+    const cpuAtual = Number(tipoAtual.cpu);
+    const ramAtual = Number(tipoAtual.ram);
+
+    const candidatos = tipos.filter(tipo => {
+        const cpuNova = Number(tipo.cpu);
+        const ramNova = Number(tipo.ram);
+
+        return cpuNova > 0 &&
+            ramNova > 0 &&
+            (
+                cpuNova !== cpuAtual ||
+                ramNova !== ramAtual
+            );
+    });
+
+    const recomendacoes = [];
+
+    for (const tipo of candidatos) {
+        const usoCPU = calcularUsoProjetado(
+            cpu.media,
+            cpuAtual,
+            tipo.cpu
+        );
+
+        const usoRAM = calcularUsoProjetado(
+            ram.media,
+            ramAtual,
+            tipo.ram
+        );
+
+        // As duas métricas precisam ficar na faixa estável.
+
+        const cpuEstavel =
+            usoCPU >= LIMITE_SUB_UTILIZACAO &&
+            usoCPU <= LIMITE_SUPER_UTILIZACAO;
+
+        const ramEstavel =
+            usoRAM >= LIMITE_SUB_UTILIZACAO &&
+            usoRAM <= LIMITE_SUPER_UTILIZACAO;
+
+        if (cpuEstavel && ramEstavel) {
+            const diferencaMedia = (
+                Math.abs(usoCPU - 70) +
+                Math.abs(usoRAM - 70)
+            );
+
+            recomendacoes.push({
+                tipo,
+                uso_cpu_projetado: usoCPU,
+                uso_ram_projetado: usoRAM,
+                diferencaMedia,
+                custo: Number(tipo.custo_computacao) || 0
+            });
+        }
+    }
+
+    if (!recomendacoes.length) {
+        return null;
+    }
+
+    // Escolhe a opção mais próxima de 70% nas duas métricas.
+    // Em caso de empate, prioriza o menor custo computacional.
+
+    recomendacoes.sort((a, b) => {
+        if (a.diferencaMedia !== b.diferencaMedia) {
+            return a.diferencaMedia - b.diferencaMedia;
+        }
+
+        return a.custo - b.custo;
+    });
+
+    return recomendacoes[0];
 };
 
 // GERAÇÃO DAS RECOMENDAÇÕES
 
-const gerarRecomendacao = (status, tipoAtual, tipos, usoMedio) => {
+
+const gerarRecomendacao = (status, tipoAtual, tipos, usoMedio, metricas) => {
     if (status === "super_utilizada") {
         const proximoTipo = obterProximoTipo(tipoAtual, tipos);
+
+        const horizontal = obterTipoHorizontal(
+            tipoAtual,
+            tipos,
+            metricas
+        );
 
         return {
             vertical: proximoTipo
@@ -276,11 +374,16 @@ const gerarRecomendacao = (status, tipoAtual, tipos, usoMedio) => {
                 }
                 : null,
 
-            horizontal: {
-                acao: "adicionar",
-                tipo: tipoAtual,
-                quantidade: calcularInstanciasHorizontais(usoMedio)
-            }
+            horizontal: horizontal
+                ? {
+                    acao: "adicionar",
+                    quantidade: 1,
+                    tipo_atual: tipoAtual,
+                    tipo_recomendado: horizontal.tipo,
+                    uso_cpu_projetado: horizontal.uso_cpu_projetado,
+                    uso_ram_projetado: horizontal.uso_ram_projetado
+                }
+                : null
         };
     }
 
@@ -305,6 +408,7 @@ const gerarRecomendacao = (status, tipoAtual, tipos, usoMedio) => {
         horizontal: null
     };
 };
+
 
 // ANÁLISE DAS INSTÂNCIAS
 
@@ -338,7 +442,8 @@ const analisarInstancias = async (empresaUUID, instancias) => {
             status,
             instancia,
             tipos,
-            usoMedio
+            usoMedio,
+            metricas
         );
 
         return {
