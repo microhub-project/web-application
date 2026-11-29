@@ -54,6 +54,31 @@ async function getResumoAlertas(empresa_uuid) {
   return rows[0];
 }
 
+async function getHorarioDePico(empresa_uuid) {
+  const query = `
+    SELECT
+      DAYOFWEEK(a.criado_em) AS dia_semana,
+      HOUR(a.criado_em) AS hora,
+      COUNT(a.uuid) AS total,
+      COUNT(CASE WHEN a.prioridade = 2 THEN a.uuid END) AS criticos
+    FROM alerta a
+    JOIN instancia i ON i.uuid = a.instancia_tem_componente_instancia_uuid
+    JOIN microsservico m ON m.uuid = i.microsservico_uuid
+    WHERE m.empresa_uuid = UUID_TO_BIN(?)
+      AND i.deletado_em IS NULL
+      AND a.prioridade IN (1, 2)
+      AND a.criado_em >= NOW() - INTERVAL 30 DAY
+    GROUP BY dia_semana, hora
+    ORDER BY total DESC, criticos DESC, dia_semana ASC, hora ASC
+    LIMIT 1;`;
+
+  const rows = await database.execute(query, [empresa_uuid]);
+  if (rows.length === 0) {
+    return null;
+  }
+  return rows[0];
+}
+
 async function getAlertasAtivos(empresa_uuid) {
   const query = `
     SELECT
@@ -147,6 +172,7 @@ export default {
   countInstancias,
   getTop4Componentes,
   getResumoAlertas,
+  getHorarioDePico,
   getAlertasAtivos,
   getAlertasPorInstancia,
   getVolume7Dias

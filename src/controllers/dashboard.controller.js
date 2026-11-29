@@ -22,6 +22,7 @@ async function carregar(req, res) {
     const totalInstancias = await dashboardModel.countInstancias(companyUUID);
     const top4 = await dashboardModel.getTop4Componentes(companyUUID);
     const resumo = await dashboardModel.getResumoAlertas(companyUUID);
+    const pico = await dashboardModel.getHorarioDePico(companyUUID);
     const ativos = await dashboardModel.getAlertasAtivos(companyUUID);
     const porInstancia = await dashboardModel.getAlertasPorInstancia(companyUUID);
     const volume = await dashboardModel.getVolume7Dias(companyUUID);
@@ -42,6 +43,15 @@ async function carregar(req, res) {
       };
     }
 
+    let horarioDePico = null;
+    if (pico) {
+      horarioDePico = {
+        diaSemana: Number(pico.dia_semana),
+        hora: Number(pico.hora),
+        total: Number(pico.total)
+      };
+    }
+
     return res.status(200).json({
       totalInstancias: Number(totalInstancias),
 
@@ -52,6 +62,8 @@ async function carregar(req, res) {
       },
 
       componenteMaisAlertado: componenteMaisAlertado,
+
+      horarioDePico: horarioDePico,
 
       alertasAtivos: ativos.map(function (a) {
         return {

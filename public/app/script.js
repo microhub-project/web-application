@@ -19,6 +19,8 @@ const dadosExemplo = {
 
   componenteMaisAlertado: { nome: 'CPU', total: 45, percentual: 40 },
 
+  horarioDePico: { diaSemana: 6, hora: 20, total: 9 },
+
   alertasAtivos: [
     { severidade: 'critico', instanciaUuid: 'uuid-1', instancia: 'pagamento-01', componente: 'CPU', valor: 94, unidade: '%', criadoEm: minutosAtras(12) },
     { severidade: 'atencao', instanciaUuid: 'uuid-2', instancia: 'notificação-01', componente: 'RAM', valor: 88, unidade: '%', criadoEm: minutosAtras(24) },
@@ -178,6 +180,25 @@ function renderizarCardMaisAlertado(componente) {
   detalhe.innerText = `${componente.total} ${plural(componente.total, 'alerta', 'alertas')} • ${componente.percentual}%`;
   barra.style.width = `${componente.percentual}%`;
   valor.classList.add('text-red-700');
+  valor.classList.remove('text-slate-400');
+}
+
+const diasDaSemana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+function renderizarCardPico(pico) {
+  const valor = document.getElementById('valor-pico');
+  const detalhe = document.getElementById('detalhe-pico');
+
+  if (!pico) {
+    valor.innerText = '—';
+    detalhe.innerText = 'Sem alertas';
+    valor.classList.add('text-slate-400');
+    return;
+  }
+
+  const proximaHora = (pico.hora + 1) % 24;
+  valor.innerText = `${diasDaSemana[pico.diaSemana - 1]} ${pico.hora}h`;
+  detalhe.innerText = `${pico.total} ${plural(pico.total, 'alerta', 'alertas')} • ${pico.hora}h–${proximaHora}h`;
   valor.classList.remove('text-slate-400');
 }
 
@@ -466,6 +487,7 @@ function renderizarPainel(dados) {
   renderizarCabecalho(dados);
   renderizarCardAlertas(dados.alertas);
   renderizarCardMaisAlertado(dados.componenteMaisAlertado);
+  renderizarCardPico(dados.horarioDePico);
   renderizarTabelaAlertas(dados.alertasAtivos);
   renderizarAlertasPorInstancia(dados.alertasPorInstancia);
   renderizarGraficoVolume(dados.volume7Dias);
