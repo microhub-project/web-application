@@ -957,7 +957,6 @@ const mostrarAlertas = () => {
   const severidades = {
     3: { texto: 'Crítico', classe: 'border-red-500 bg-red-50 text-red-700', ponto: 'bg-red-600' },
     2: { texto: 'Atenção', classe: 'border-amber-500 bg-amber-50 text-amber-700', ponto: 'bg-amber-500' },
-    1: { texto: 'Baixa', classe: 'border-slate-400 bg-slate-100 text-slate-700', ponto: 'bg-slate-500' }
   };
 
   lista.innerHTML = doAlertas.map((a) => {
