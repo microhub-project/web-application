@@ -240,7 +240,19 @@
 
         </main>
     </div>
+        <div id="popUpContainer" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/60 p-4">
+            <div class="relative bg-slate-900 text-slate-50 border border-slate-700 rounded-xl shadow-xl w-full max-w-4xl max-h-[90dvh] overflow-y-auto p-5 sm:p-6">
+                <i onclick="closePopUp()" class="ph-bold ph-x text-xl absolute top-4 right-4 cursor-pointer text-slate-400 hover:text-slate-100"></i>
+                <div id="popUpContent"></div>
+            </div>
+        </div>
 
+        <div id="deletePopUpContainer" class="hidden fixed inset-0 z-[60] items-center justify-center bg-black/60 p-4">
+            <div class="relative bg-slate-900 text-slate-50 border border-slate-700 rounded-xl shadow-xl w-full max-w-md p-5 sm:p-6">
+                <i onclick="closePopUp('deleteInstance')" class="ph-bold ph-x text-xl absolute top-4 right-4 cursor-pointer text-slate-400 hover:text-slate-100"></i>
+                <div id="deletePopUpContent"></div>
+            </div>
+        </div>
     <div id="toast-container"
         class="fixed w-xs bottom-4 right-4 pointer-events-none z-90 max-h-[calc(100dvh-8rem)] flex flex-col-reverse gap-2 overflow-hidden">
     </div>

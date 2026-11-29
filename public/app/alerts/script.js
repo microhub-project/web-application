@@ -200,7 +200,6 @@ async function getAlerts() {
         atualizarKpis(body.data.resumo);
         preencherFiltros(alertas);
         renderAlerts(alertas);
-        getRanking();
     } catch (erro) {
         console.error(erro);
         mostrarAviso("Erro ao carregar os alertas.", "error");
@@ -281,111 +280,6 @@ async function concluirAlerta(alertUuid, botao) {
         console.error(erro);
         botao.disabled = false;
         mostrarAviso("Erro ao concluir o alerta.", "error");
-    }
-}
-
-let graficoRanking = null;
-
-const coresRanking = ["#1e3a8a", "#3b82f6", "#93c5fd"];
-
-function renderRanking(ranking) {
-    const canvas = document.getElementById("ranking-grafico");
-    const lista = document.getElementById("ranking-lista");
-    const totalTexto = document.getElementById("ranking-total");
-
-    if (canvas === null || lista === null || totalTexto === null || typeof Chart === "undefined") {
-        return;
-    }
-
-    const nomes = [];
-    const valores = [];
-    const cores = [];
-    let soma = 0;
-    let legenda = "";
-
-    for (let i = 0; i < ranking.length; i++) {
-        const quantidade = Number(ranking[i].total);
-        nomes.push(ranking[i].nome);
-        valores.push(quantidade);
-        cores.push(coresRanking[i]);
-        soma += quantidade;
-
-        let texto = quantidade + " alertas";
-        if (quantidade === 1) {
-            texto = "1 alerta";
-        }
-
-        legenda += `
-            <div class="flex items-center gap-2 min-w-0">
-                <span class="size-3 rounded-full shrink-0" style="background:${coresRanking[i]}"></span>
-                <div class="min-w-0">
-                    <span class="block text-sm text-slate-900 font-semibold truncate">${escapeHtml(ranking[i].nome)}</span>
-                    <span class="block text-xs text-slate-500">${texto}</span>
-                </div>
-            </div>
-        `;
-    }
-
-    if (ranking.length === 0) {
-        nomes.push("Sem dados");
-        valores.push(1);
-        cores.push("#cbd5e1");
-        legenda = '<span class="text-xs text-slate-500">Nenhum alerta concluído nos últimos 31 dias.</span>';
-    }
-
-    totalTexto.textContent = soma;
-    lista.innerHTML = legenda;
-
-    if (graficoRanking === null) {
-        graficoRanking = new Chart(canvas, {
-            type: "doughnut",
-            data: {
-                labels: nomes,
-                datasets: [{ data: valores, backgroundColor: cores, borderWidth: 0 }]
-            },
-            options: {
-                maintainAspectRatio: false,
-                cutout: "65%",
-                plugins: {
-                    legend: { display: false },
-                    tooltip: { enabled: ranking.length > 0 }
-                }
-            }
-        });
-    } else {
-        graficoRanking.data.labels = nomes;
-        graficoRanking.data.datasets[0].data = valores;
-        graficoRanking.data.datasets[0].backgroundColor = cores;
-        graficoRanking.options.plugins.tooltip.enabled = ranking.length > 0;
-        graficoRanking.update();
-    }
-}
-
-async function getRanking() {
-    const token = sessionStorage.getItem("JWT_TOKEN");
-    if (!token) {
-        return;
-    }
-
-    try {
-        const res = await fetch(API_BASE + "/alerts/ranking", {
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + token
-            }
-        });
-
-        const body = await res.json();
-
-        if (!res.ok) {
-            mostrarAviso(body.message || "Erro ao buscar o ranking", "warning");
-            return;
-        }
-
-        renderRanking(body.data);
-    } catch (erro) {
-        console.error(erro);
-        mostrarAviso("Erro ao carregar o ranking.", "error");
     }
 }
 
