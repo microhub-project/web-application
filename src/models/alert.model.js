@@ -1,29 +1,17 @@
 import database from "../database/config.js";
 
-const MARGEM = 0.10;
-
-const SEVERIDADE = `
-  CASE
-    WHEN (itc.limite_maximo IS NOT NULL AND a.valor_detectado >= itc.limite_maximo)
-      OR (itc.limite_minimo IS NOT NULL AND a.valor_detectado <= itc.limite_minimo) THEN 3
-    WHEN (itc.limite_maximo IS NOT NULL AND a.valor_detectado >= itc.limite_maximo * (1 - ${MARGEM}))
-      OR (itc.limite_minimo IS NOT NULL AND a.valor_detectado <= itc.limite_minimo * (1 + ${MARGEM})) THEN 2
-    ELSE NULL
-  END
-`;
-
 const getAll = async (empresa_uuid, filters = {}) => {
   let query = `
     SELECT
       BIN_TO_UUID(a.uuid) AS uuid,
-      ${SEVERIDADE} AS prioridade,
+      a.prioridade,
       a.descricao,
       a.valor_detectado,
       a.status,
       a.criado_em,
       a.data_hora_resolvido,
       BIN_TO_UUID(a.responsavel) AS resolvido_por,
-      i.nome AS instancia,
+      COALESCE(i.nome, BIN_TO_UUID(i.uuid)) AS instancia,
       c.nome AS componente,
       itc.limite_maximo,
       itc.limite_minimo
@@ -38,6 +26,8 @@ const getAll = async (empresa_uuid, filters = {}) => {
     JOIN componente c
       ON itc.componente_uuid = c.uuid
     WHERE m.empresa_uuid = UUID_TO_BIN(?)
+      AND i.deletado_em IS NULL
+      AND a.prioridade IN (1, 2)
   `;
 
   const params = [empresa_uuid];
@@ -48,7 +38,7 @@ const getAll = async (empresa_uuid, filters = {}) => {
   }
 
   if (filters.instancia && filters.instancia !== "Todos") {
-    query += " AND i.nome = ?";
+    query += " AND COALESCE(i.nome, BIN_TO_UUID(i.uuid)) = ?";
     params.push(filters.instancia);
   }
 
@@ -58,13 +48,13 @@ const getAll = async (empresa_uuid, filters = {}) => {
   }
 
   if (filters.severidade && filters.severidade !== "Todos") {
-    query += " AND " + SEVERIDADE + " = ?";
-    params.push(filters.severidade);
+    query += " AND a.prioridade = ?";
+    params.push(Number(filters.severidade));
   }
 
   if (filters.status && filters.status !== "Todos") {
     query += " AND a.status = ?";
-    params.push(filters.status);
+    params.push(Number(filters.status));
   }
 
   if (filters.resolvido_por && filters.resolvido_por !== "Todos") {
@@ -90,20 +80,39 @@ const getAll = async (empresa_uuid, filters = {}) => {
   };
 };
 
+const getResumoAlertas = async (empresa_uuid) => {
+  const query = `
+    SELECT
+      COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 2 THEN a.uuid END) AS criticos_ativos,
+      COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 1 THEN a.uuid END) AS atencao_ativos,
+      COUNT(CASE WHEN a.status = 3 AND DATE(a.data_hora_resolvido) = CURDATE() THEN a.uuid END) AS resolvidos_hoje
+    FROM alerta a
+    JOIN instancia i ON i.uuid = a.instancia_tem_componente_instancia_uuid
+    JOIN microsservico m ON m.uuid = i.microsservico_uuid
+    WHERE m.empresa_uuid = UUID_TO_BIN(?)
+      AND i.deletado_em IS NULL
+      AND a.prioridade IN (1, 2);
+  `;
+
+  const rows = await database.execute(query, [empresa_uuid]);
+  return rows[0];
+};
+
 const alterResponsavel = async (responsavel, empresa_uuid, uuid) => {
   const query = `
     UPDATE alerta
     SET
-      status = 1,
+      status = 2,
       responsavel = UUID_TO_BIN(?),
       empresa_uuid = UUID_TO_BIN(?)
     WHERE uuid = UUID_TO_BIN(?)
-      AND status = 2
+      AND status = 1
       AND instancia_tem_componente_instancia_uuid IN (
         SELECT i.uuid
         FROM instancia i
         JOIN microsservico m ON i.microsservico_uuid = m.uuid
         WHERE m.empresa_uuid = UUID_TO_BIN(?)
+          AND i.deletado_em IS NULL
       );
   `;
   const result = await database.execute(query, [responsavel, empresa_uuid, uuid, empresa_uuid]);
@@ -114,15 +123,17 @@ const concluirAlerta = async (empresa_uuid, uuid) => {
   const query = `
     UPDATE alerta
     SET
-      status = 0,
+      status = 3,
       data_hora_resolvido = CURRENT_TIMESTAMP()
     WHERE uuid = UUID_TO_BIN(?)
-      AND status = 1
+      AND status = 2
+      AND responsavel IS NOT NULL
       AND instancia_tem_componente_instancia_uuid IN (
         SELECT i.uuid
         FROM instancia i
         JOIN microsservico m ON i.microsservico_uuid = m.uuid
         WHERE m.empresa_uuid = UUID_TO_BIN(?)
+          AND i.deletado_em IS NULL
       );
   `;
   const result = await database.execute(query, [uuid, empresa_uuid]);
@@ -132,23 +143,22 @@ const concluirAlerta = async (empresa_uuid, uuid) => {
 const getRanking = async (empresa_uuid) => {
   const query = `
     SELECT
-      i.nome AS instancia,
-      COUNT(*) AS total,
-      SUM(CASE WHEN ${SEVERIDADE} = 3 THEN 1 ELSE 0 END) AS criticos,
-      SUM(CASE WHEN ${SEVERIDADE} = 2 THEN 1 ELSE 0 END) AS atencao
+      COALESCE(i.nome, BIN_TO_UUID(i.uuid)) AS instancia,
+      COUNT(a.uuid) AS total,
+      COUNT(CASE WHEN a.prioridade = 2 THEN a.uuid END) AS criticos,
+      COUNT(CASE WHEN a.prioridade = 1 THEN a.uuid END) AS atencao,
+      COUNT(CASE WHEN a.status IN (1, 2) THEN a.uuid END) AS ativos
     FROM alerta a
-    JOIN instancia_tem_componente itc
-      ON a.instancia_tem_componente_componente_uuid = itc.componente_uuid
-     AND a.instancia_tem_componente_instancia_uuid = itc.instancia_uuid
     JOIN instancia i
-      ON itc.instancia_uuid = i.uuid
+      ON a.instancia_tem_componente_instancia_uuid = i.uuid
     JOIN microsservico m
       ON i.microsservico_uuid = m.uuid
     WHERE m.empresa_uuid = UUID_TO_BIN(?)
-      AND a.criado_em >= DATE_SUB(NOW(), INTERVAL 31 DAY)
-      AND ${SEVERIDADE} IS NOT NULL
+      AND i.deletado_em IS NULL
+      AND a.prioridade IN (1, 2)
+      AND a.criado_em >= NOW() - INTERVAL 30 DAY
     GROUP BY i.uuid, i.nome
-    ORDER BY total DESC, i.nome ASC
+    ORDER BY total DESC, ativos DESC, instancia ASC
     LIMIT 3;
   `;
   const ranking = await database.execute(query, [empresa_uuid]);
@@ -157,6 +167,7 @@ const getRanking = async (empresa_uuid) => {
 
 export default {
   getAll,
+  getResumoAlertas,
   alterResponsavel,
   concluirAlerta,
   getRanking

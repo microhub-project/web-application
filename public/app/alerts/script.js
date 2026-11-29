@@ -2,6 +2,13 @@ const API_BASE = window.location.port === "3333" ? "" : "http://localhost:3333";
 
 let listaUsuarios = [];
 let filtrosPreenchidos = false;
+let filtrosEstaticosPreenchidos = false;
+
+function escapeHtml(texto) {
+    const caixa = document.createElement("div");
+    caixa.textContent = texto;
+    return caixa.innerHTML.split('"').join("&quot;").split("'").join("&#39;");
+}
 
 function mostrarAviso(mensagem, tipo) {
     if (typeof showToast === "function") {
@@ -90,6 +97,19 @@ function preencherSelect(id, opcoes) {
 }
 
 function preencherFiltros(alertas) {
+    if (filtrosEstaticosPreenchidos === false) {
+        preencherSelect("filtro-severidade", [
+            { valor: "2", texto: "Crítico" },
+            { valor: "1", texto: "Atenção" }
+        ]);
+        preencherSelect("filtro-status", [
+            { valor: "1", texto: "Pendente" },
+            { valor: "2", texto: "Em trabalho" },
+            { valor: "3", texto: "Resolvido" }
+        ]);
+        filtrosEstaticosPreenchidos = true;
+    }
+
     if (filtrosPreenchidos === false && alertas.length > 0) {
         const instancias = [];
         const componentes = [];
@@ -117,15 +137,6 @@ function preencherFiltros(alertas) {
 
         preencherSelect("filtro-instancia", opcoesInstancia);
         preencherSelect("filtro-componente", opcoesComponente);
-        preencherSelect("filtro-severidade", [
-            { valor: "3", texto: "Crítico" },
-            { valor: "2", texto: "Atenção" }
-        ]);
-        preencherSelect("filtro-status", [
-            { valor: "2", texto: "Pendente"},
-            { valor: "1", texto: "Em trabalho" },
-            { valor: "0", texto: "Resolvido" }
-        ]);
 
         filtrosPreenchidos = true;
     }
@@ -137,27 +148,11 @@ function preencherFiltros(alertas) {
     preencherSelect("filtro-resolvido-por", opcoesUsuario);
 }
 
-function atualizarKpis(alertas) {
-    const hoje = pegarDia(new Date());
-
-    let ativos = 0;
-    let criticos = 0;
-    let atencao = 0;
-    let resolvidosHoje = 0;
-
-    for (let i = 0; i < alertas.length; i++) {
-        const alerta = alertas[i];
-
-        if (alerta.status === 0) {
-            if (alerta.data_hora_resolvido && pegarDia(alerta.data_hora_resolvido) === hoje) {
-                resolvidosHoje++;
-            }
-        } else {
-            ativos++;
-            if (alerta.prioridade === 3) criticos++;
-            if (alerta.prioridade === 2) atencao++;
-        }
-    }
+function atualizarKpis(resumo) {
+    const ativos = Number(resumo?.ativos ?? 0);
+    const criticos = Number(resumo?.criticosAtivos ?? 0);
+    const atencao = Number(resumo?.atencaoAtivos ?? 0);
+    const resolvidosHoje = Number(resumo?.resolvidosHoje ?? 0);
 
     document.getElementById("valor-ativos").textContent = ativos;
     document.getElementById("valor-criticos").textContent = criticos;
@@ -198,11 +193,11 @@ async function getAlerts() {
             return;
         }
 
-        const alertas = body.data.alerts;
-        listaUsuarios = body.data.usuarios;
+        const alertas = body.data.alerts || [];
+        listaUsuarios = body.data.usuarios || [];
 
         atualizarDataHora();
-        atualizarKpis(alertas);
+        atualizarKpis(body.data.resumo);
         preencherFiltros(alertas);
         renderAlerts(alertas);
         getRanking();
@@ -432,20 +427,22 @@ async function getRanking() {
 }
 
 function criarBadgeSeveridade(prioridade) {
-    if (prioridade === 3) {
+    const valor = Number(prioridade);
+    if (valor === 2) {
         return `<span class="inline-flex items-center justify-center gap-1 px-2 py-0.5 bg-pink-100 text-red-700 border border-red-700 rounded-xl font-medium text-[10px]"><i class="ph-fill ph-circle text-[6px]"></i>Crítico</span>`;
     }
-    if (prioridade === 2) {
+    if (valor === 1) {
         return `<span class="inline-flex items-center justify-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-600 border border-amber-500 rounded-xl font-medium text-[10px]"><i class="ph-fill ph-circle text-[6px]"></i>Atenção</span>`;
     }
     return "—";
 }
 
 function criarBadgeStatus(status) {
-    if (status === 0) {
+    const valor = Number(status);
+    if (valor === 3) {
         return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-green-100 text-green-800 border border-green-800 rounded-xl font-medium">Resolvido</span>`;
     }
-    if (status === 1) {
+    if (valor === 2) {
         return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-amber-100 text-amber-600 border border-amber-500 rounded-xl font-medium">Em trabalho</span>`;
     }
     return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-pink-100 text-red-700 border border-red-700 rounded-xl font-medium">Pendente</span>`;
@@ -456,7 +453,7 @@ function criarSelectUsuarios(alertUuid, classes) {
     html += '<option value="">Selecionar</option>';
 
     for (let i = 0; i < listaUsuarios.length; i++) {
-        html += `<option value="${listaUsuarios[i].uuid}">${listaUsuarios[i].nome}</option>`;
+        html += `<option value="${escapeHtml(listaUsuarios[i].uuid)}">${escapeHtml(listaUsuarios[i].nome)}</option>`;
     }
 
     html += "</select>";
@@ -465,7 +462,7 @@ function criarSelectUsuarios(alertUuid, classes) {
 
 function pegarNomeResponsavel(alerta) {
     if (!alerta.resolvido_por) {
-        if (alerta.status === 0) {
+        if (Number(alerta.status) === 3) {
             return "Resolvido pelo sistema";
         }
         return "—";
@@ -479,37 +476,57 @@ function pegarNomeResponsavel(alerta) {
     return "—";
 }
 
+function obterLimiteExibido(alerta) {
+    if (alerta.valor_detectado !== null && alerta.limite_minimo !== null && Number(alerta.valor_detectado) <= Number(alerta.limite_minimo)) {
+        return alerta.limite_minimo;
+    }
+    if (alerta.limite_maximo !== null) {
+        return alerta.limite_maximo;
+    }
+    if (alerta.limite_minimo !== null) {
+        return alerta.limite_minimo;
+    }
+    return "—";
+}
+
 function renderAlerts(alertas) {
     const mobileContainer = document.getElementById("alertsMobileContainer");
     const tableBody = document.getElementById("alertsTableBody");
+
+    if (alertas.length === 0) {
+        mobileContainer.innerHTML = `<div class="bg-slate-50 border border-blue-900 rounded-2xl p-6 text-center text-xs text-slate-500">Nenhum alerta encontrado.</div>`;
+        tableBody.innerHTML = `<div class="py-8 text-center text-xs text-slate-500">Nenhum alerta encontrado.</div>`;
+        return;
+    }
 
     let cardsHtml = "";
     let linhasHtml = "";
 
     for (let i = 0; i < alertas.length; i++) {
         const alerta = alertas[i];
-        const resolvido = alerta.status === 0;
+        const status = Number(alerta.status);
+        const resolvido = status === 3;
 
         const criadoEm = formatarDataHora(alerta.criado_em);
         let resolvidoEm = "—";
         if (resolvido) {
             resolvidoEm = formatarDataHora(alerta.data_hora_resolvido);
         }
-        if (alerta.status === 1) {
-            resolvidoEm = `<button onclick="concluirAlerta('${alerta.uuid}', this)" class="bg-green-100 text-green-800 border border-green-800 rounded-lg px-3 py-1 text-xs font-medium cursor-pointer hover:bg-green-200">Concluir</button>`;
+        if (status === 2) {
+            resolvidoEm = `<button onclick="concluirAlerta('${escapeHtml(alerta.uuid)}', this)" class="bg-green-100 text-green-800 border border-green-800 rounded-lg px-3 py-1 text-xs font-medium cursor-pointer hover:bg-green-200">Concluir</button>`;
         }
-        const instancia = alerta.instancia || "—";
-        const componente = alerta.componente || "—";
+        const instancia = escapeHtml(alerta.instancia || "—");
+        const componente = escapeHtml(alerta.componente || "—");
         const valor = alerta.valor_detectado === null ? "—" : alerta.valor_detectado;
-        const limite = alerta.limite_maximo === null ? "—" : alerta.limite_maximo;
+        const limite = obterLimiteExibido(alerta);
 
         const badgeSeveridade = criarBadgeSeveridade(alerta.prioridade);
-        const badgeStatus = criarBadgeStatus(alerta.status);
+        const badgeStatus = criarBadgeStatus(status);
 
         let responsavelCard;
         let responsavelLinha;
-        if (alerta.status !== 2) {
-            const nome = pegarNomeResponsavel(alerta);
+        if (status !== 1) {
+            const nome = escapeHtml(pegarNomeResponsavel(alerta));
             responsavelCard = `<span>${nome}</span>`;
             responsavelLinha = `<div class="col-span-1 text-center leading-tight">${nome}</div>`;
         } else {

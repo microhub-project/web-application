@@ -1,5 +1,17 @@
 import alertModel from "../models/alert.model.js";
 
+function formatarResumo(resumo) {
+    const criticosAtivos = Number(resumo?.criticos_ativos ?? 0);
+    const atencaoAtivos = Number(resumo?.atencao_ativos ?? 0);
+
+    return {
+        ativos: criticosAtivos + atencaoAtivos,
+        criticosAtivos,
+        atencaoAtivos,
+        resolvidosHoje: Number(resumo?.resolvidos_hoje ?? 0)
+    };
+}
+
 async function listar(req, res) {
     const companyUUID = req.companyUUID;
     const responseBody = {
@@ -21,14 +33,45 @@ async function listar(req, res) {
     };
 
     try {
-        const resultado = await alertModel.getAll(companyUUID, filters);
+        const [resultado, resumo] = await Promise.all([
+            alertModel.getAll(companyUUID, filters),
+            alertModel.getResumoAlertas(companyUUID)
+        ]);
 
         return res.status(200).json({
-            data: resultado
+            data: {
+                alerts: resultado.alerts,
+                usuarios: resultado.usuarios,
+                resumo: formatarResumo(resumo)
+            }
         });
     } catch (e) {
         console.error(e);
         responseBody.message = "Erro ao listar alertas";
+        return res.status(500).json(responseBody);
+    }
+}
+
+async function resumo(req, res) {
+    const empresa_uuid = req.companyUUID;
+    const responseBody = {
+        message: ""
+    };
+
+    if (!empresa_uuid) {
+        responseBody.message = "UUID da empresa inválido";
+        return res.status(400).json(responseBody);
+    }
+
+    try {
+        const resultado = await alertModel.getResumoAlertas(empresa_uuid);
+
+        return res.status(200).json({
+            data: formatarResumo(resultado)
+        });
+    } catch (e) {
+        console.error(e);
+        responseBody.message = "Erro ao buscar resumo de alertas";
         return res.status(500).json(responseBody);
     }
 }
@@ -118,7 +161,14 @@ async function ranking(req, res) {
         const resultado = await alertModel.getRanking(empresa_uuid);
 
         return res.status(200).json({
-            data: resultado
+            data: resultado.map(function (item) {
+                return {
+                    instancia: item.instancia,
+                    total: Number(item.total),
+                    criticos: Number(item.criticos),
+                    atencao: Number(item.atencao)
+                };
+            })
         });
     } catch (e) {
         console.error(e);
@@ -129,6 +179,7 @@ async function ranking(req, res) {
 
 export default {
     listar,
+    resumo,
     resolver,
     concluir,
     ranking
