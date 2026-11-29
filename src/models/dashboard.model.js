@@ -1,6 +1,6 @@
 import database from "../database/config.js";
 
-const countInstancias = async (empresa_uuid) => {
+async function countInstancias(empresa_uuid) {
   const query = `
     SELECT COUNT(*) AS total
     FROM instancia i
@@ -10,15 +10,13 @@ const countInstancias = async (empresa_uuid) => {
 
   const rows = await database.execute(query, [empresa_uuid]);
   return rows[0].total;
-};
+}
 
-const getTop4Componentes = async (empresa_uuid) => {
+async function getTop4Componentes(empresa_uuid) {
   const query = `
     SELECT
       c.nome_tecnico AS componente,
-      COUNT(CASE WHEN YEAR(a.criado_em) = YEAR(CURDATE())
-                  AND MONTH(a.criado_em) = MONTH(CURDATE())
-                 THEN a.uuid END) AS no_mes,
+      COUNT(CASE WHEN a.criado_em >= NOW() - INTERVAL 30 DAY THEN a.uuid END) AS em_30_dias,
       COUNT(CASE WHEN a.status IN (1, 2) THEN a.uuid END) AS ativos
     FROM instancia_tem_componente itc
     JOIN instancia i ON i.uuid = itc.instancia_uuid
@@ -33,20 +31,18 @@ const getTop4Componentes = async (empresa_uuid) => {
       AND itc.deletado_em IS NULL
       AND i.deletado_em IS NULL
     GROUP BY c.uuid, c.nome_tecnico
-    ORDER BY no_mes DESC, ativos DESC, c.nome_tecnico ASC
+    ORDER BY em_30_dias DESC, ativos DESC, c.nome_tecnico ASC
     LIMIT 4;`;
 
   return await database.execute(query, [empresa_uuid]);
-};
+}
 
-const getResumoAlertas = async (empresa_uuid) => {
+async function getResumoAlertas(empresa_uuid) {
   const query = `
     SELECT
       COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 2 THEN a.uuid END) AS criticos_ativos,
       COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 1 THEN a.uuid END) AS atencao_ativos,
-      COUNT(CASE WHEN YEAR(a.criado_em) = YEAR(CURDATE())
-                  AND MONTH(a.criado_em) = MONTH(CURDATE())
-                 THEN a.uuid END) AS no_mes
+      COUNT(CASE WHEN a.criado_em >= NOW() - INTERVAL 30 DAY THEN a.uuid END) AS em_30_dias
     FROM alerta a
     JOIN instancia i ON i.uuid = a.instancia_tem_componente_instancia_uuid
     JOIN microsservico m ON m.uuid = i.microsservico_uuid
@@ -56,9 +52,9 @@ const getResumoAlertas = async (empresa_uuid) => {
 
   const rows = await database.execute(query, [empresa_uuid]);
   return rows[0];
-};
+}
 
-const getAlertasAtivos = async (empresa_uuid) => {
+async function getAlertasAtivos(empresa_uuid) {
   const query = `
     SELECT
       a.prioridade,
@@ -80,14 +76,14 @@ const getAlertasAtivos = async (empresa_uuid) => {
     LIMIT 20;`;
 
   return await database.execute(query, [empresa_uuid]);
-};
+}
 
-const getAlertasPorInstancia = async (empresa_uuid) => {
+async function getAlertasPorInstancia(empresa_uuid) {
   const query = `
     SELECT
       BIN_TO_UUID(i.uuid) AS instancia_uuid,
       COALESCE(i.nome, BIN_TO_UUID(i.uuid)) AS instancia,
-      COUNT(a.uuid) AS no_mes,
+      COUNT(a.uuid) AS em_30_dias,
       COUNT(CASE WHEN a.prioridade = 2 THEN a.uuid END) AS criticos,
       COUNT(CASE WHEN a.prioridade = 1 THEN a.uuid END) AS atencao,
       COUNT(CASE WHEN a.status IN (1, 2) THEN a.uuid END) AS ativos
@@ -97,16 +93,15 @@ const getAlertasPorInstancia = async (empresa_uuid) => {
     WHERE m.empresa_uuid = UUID_TO_BIN(?)
       AND i.deletado_em IS NULL
       AND a.prioridade IN (1, 2)
-      AND YEAR(a.criado_em) = YEAR(CURDATE())
-      AND MONTH(a.criado_em) = MONTH(CURDATE())
+      AND a.criado_em >= NOW() - INTERVAL 30 DAY
     GROUP BY i.uuid, i.nome
-    ORDER BY no_mes DESC, ativos DESC, instancia ASC
+    ORDER BY em_30_dias DESC, ativos DESC, instancia ASC
     LIMIT 3;`;
 
   return await database.execute(query, [empresa_uuid]);
-};
+}
 
-const getVolume7Dias = async (empresa_uuid) => {
+async function getVolume7Dias(empresa_uuid) {
   const query = `
     WITH RECURSIVE dias AS (
       SELECT CURDATE() - INTERVAL 6 DAY AS dia
@@ -146,7 +141,7 @@ const getVolume7Dias = async (empresa_uuid) => {
     ORDER BY d.dia;`;
 
   return await database.execute(query, [empresa_uuid]);
-};
+}
 
 export default {
   countInstancias,

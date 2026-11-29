@@ -12,8 +12,6 @@ const nomeCurto = {
   zombie_processes_percent: "Processos zumbi"
 };
 
-const unidadeCorrigida = (unidade) => (unidade === "Mpbs" ? "Mbps" : unidade);
-
 async function carregar(req, res) {
   const companyUUID = req.companyUUID;
 
@@ -28,8 +26,10 @@ async function carregar(req, res) {
     const porInstancia = await dashboardModel.getAlertasPorInstancia(companyUUID);
     const volume = await dashboardModel.getVolume7Dias(companyUUID);
 
-    const somaTop4 = top4.reduce((soma, c) => soma + Number(c.no_mes), 0);
-    const outros = Number(resumo.no_mes) - somaTop4;
+    const somaTop4 = top4.reduce(function (soma, c) {
+      return soma + Number(c.em_30_dias);
+    }, 0);
+    const outros = Number(resumo.em_30_dias) - somaTop4;
 
     return res.status(200).json({
       totalInstancias: Number(totalInstancias),
@@ -37,46 +37,56 @@ async function carregar(req, res) {
       alertas: {
         criticosAtivos: Number(resumo.criticos_ativos),
         atencaoAtivos: Number(resumo.atencao_ativos),
-        noMes: Number(resumo.no_mes)
+        em30Dias: Number(resumo.em_30_dias)
       },
 
-      componentes: top4.map((c) => ({
+      componentes: top4.map(function (c) {
+        return {
         nome: nomeCurto[c.componente] || c.componente,
         ativos: Number(c.ativos),
-        noMes: Number(c.no_mes)
-      })),
+        em30Dias: Number(c.em_30_dias)
+        };
+      }),
 
-      alertasAtivos: ativos.map((a) => ({
+      alertasAtivos: ativos.map(function (a) {
+        return {
         severidade: a.prioridade === 2 ? "critico" : "atencao",
         instanciaUuid: a.instancia_uuid,
         instancia: a.instancia,
         componente: nomeCurto[a.componente] || a.componente,
         valor: Number(a.valor_detectado),
-        unidade: unidadeCorrigida(a.unidade_medida),
+        unidade: a.unidade_medida,
         criadoEm: a.criado_em
-      })),
+        };
+      }),
 
       alertasPorComponente: [
-        ...top4.map((c) => ({
+        ...top4.map(function (c) {
+        return {
           nome: nomeCurto[c.componente] || c.componente,
-          total: Number(c.no_mes)
-        })),
+          total: Number(c.em_30_dias)
+          };
+        }),
         ...(outros > 0 ? [{ nome: "Outros", total: outros }] : [])
       ],
 
-      alertasPorInstancia: porInstancia.map((i) => ({
+      alertasPorInstancia: porInstancia.map(function (i) {
+        return {
         instancia: i.instancia,
-        total: Number(i.no_mes),
+        total: Number(i.em_30_dias),
         criticos: Number(i.criticos),
         atencao: Number(i.atencao)
-      })),
+        };
+      }),
 
-      volume7Dias: volume.map((v) => ({
+      volume7Dias: volume.map(function (v) {
+        return {
         dia: v.dia,
         criticos: Number(v.criticos),
         atencao: Number(v.atencao),
         resolvidos: Number(v.resolvidos)
-      }))
+        };
+      })
     });
   } catch (e) {
     console.error(e);
