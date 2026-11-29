@@ -12,7 +12,7 @@ const swap_valor = [];
 const dadosGrafico = {
   cpu: {
     label: 'CPU (%)',
-    data: cpu_valor, 
+    data: cpu_valor,
     limite: null,
     cor: '#64748b',
     tipoLimite: 'Limite Máximo',
@@ -20,7 +20,7 @@ const dadosGrafico = {
   },
   ram: {
     label: 'RAM (%)',
-    data: ram_valor, 
+    data: ram_valor,
     limite: null,
     cor: '#8b5cf6',
     tipoLimite: 'Limite Máximo',
@@ -36,7 +36,7 @@ const dadosGrafico = {
   },
   download: {
     label: 'Download (Mbps)',
-    data: download_valor, 
+    data: download_valor,
     limite: null,
     cor: '#3b82f6',
     tipoLimite: 'Limite Mínimo',
@@ -44,7 +44,7 @@ const dadosGrafico = {
   },
   cpu_frequency: {
     label: 'Frequência da CPU (GHz)',
-    data: cpu_frequency_valor, 
+    data: cpu_frequency_valor,
     limite: null,
     cor: '#f59e0b',
     tipoLimite: 'Limite Mínimo',
@@ -52,7 +52,7 @@ const dadosGrafico = {
   },
   disk: {
     label: 'Espaço livre no disco (GiB)',
-    data: disk_valor, 
+    data: disk_valor,
     limite: null,
     cor: '#0ea5e9',
     tipoLimite: 'Limite Máximo',
@@ -60,7 +60,7 @@ const dadosGrafico = {
   },
   processos: {
     label: 'Quantidade de processos',
-    data: processos_valor, 
+    data: processos_valor,
     limite: null,
     cor: '#14b8a6',
     tipoLimite: 'Limite Máximo',
@@ -68,7 +68,7 @@ const dadosGrafico = {
   },
   zumbi: {
     label: 'Processos zumbi (%)',
-    data: zumbi_valor, 
+    data: zumbi_valor,
     limite: null,
     cor: '#ef4444',
     tipoLimite: 'Limite Máximo',
@@ -76,7 +76,7 @@ const dadosGrafico = {
   },
   swap: {
     label: 'Uso de memória SWAP (%)',
-    data: swap_valor, 
+    data: swap_valor,
     limite: null,
     cor: '#ec4899',
     tipoLimite: 'Limite Máximo',
@@ -148,7 +148,7 @@ const mudarGrafico = (metrica, botaoClicado) => {
   graficoPrincipal.data.datasets[1].label = novosDados.tipoLimite;
   graficoPrincipal.data.datasets[1].data = Array(labelsEixoX.length).fill(novosDados.limite);
 
-  if (metrica === 'cpu' || metrica === 'ram' ) { // Se cpu ou ram, eixo x vai até 100 / Se não, deixa livre (upload e download)
+  if (metrica === 'cpu' || metrica === 'ram') { // Se cpu ou ram, eixo x vai até 100 / Se não, deixa livre (upload e download)
     graficoPrincipal.options.scales.y.max = 100;
     graficoPrincipal.options.scales.y.ticks.stepSize = 25;
   } else {
@@ -244,14 +244,14 @@ const aplicarAlertaCard = (nomeCard, valorAtual, limiteMaximo, limiteMinimo, tex
 };
 
 const cardsVisiveis = {
-  cpu: 1, 
-  ram: 1, 
-  upload: 1, 
+  cpu: 1,
+  ram: 1,
+  upload: 1,
   download: 1,
-  'cpu_frequency': 1, 
-  disk: 1, 
-  processos: 1, 
-  zumbi: 1, 
+  'cpu_frequency': 1,
+  disk: 1,
+  processos: 1,
+  zumbi: 1,
   swap: 1,
 };
 
@@ -274,9 +274,9 @@ const ajustarColunasGrid = () => {
   if (qtd === 0) return;
 
   let cols2xl;
-  if (qtd % 4 === 0)      cols2xl = 4; 
-  else if (qtd % 3 === 0) cols2xl = 3;  
-  else                    cols2xl = 4; 
+  if (qtd % 4 === 0) cols2xl = 4;
+  else if (qtd % 3 === 0) cols2xl = 3;
+  else cols2xl = 4;
 
   if (cols2xl === 4) {
     grid.classList.add('sm:grid-cols-2', '2xl:grid-cols-4');
@@ -878,7 +878,7 @@ const statusDaInstancia = (instance_uuid) => {
     .filter((a) => alertaPertenceAInstancia(a, instance_uuid) && Number(a.status) !== 0)
     .reduce((max, a) => Math.max(max, a.prioridade), 0);
 
-  if (prioridade >= 3) return { texto: 'Crítico', borda: 'border-red-500 bg-red-50 text-red-700', ponto: 'bg-red-600' };
+  if (prioridade >= 2) return { texto: 'Crítico', borda: 'border-red-500 bg-red-50 text-red-700', ponto: 'bg-red-600' };
   if (prioridade >= 1) return { texto: 'Atenção', borda: 'border-amber-500 bg-amber-50 text-amber-700', ponto: 'bg-amber-500' };
   return { texto: 'Normal', borda: 'border-emerald-500 bg-emerald-50 text-emerald-700', ponto: 'bg-emerald-600' };
 };
@@ -905,7 +905,7 @@ const mostrarInstancias = () => {
     const st = statusDaInstancia(i.uuid);
     const selecionada = instanciaSelecionada && instanciaSelecionada.uuid === i.uuid;
     return `
-      <tr data-uuid="${escapeHtml(i.uuid)}" class="cursor-pointer ${selecionada ? 'bg-blue-100 border-l-2 border-blue-900' : ''}">
+      <tr data-uuid="${escapeHtml(i.uuid)}" aria-selected="${selecionada ? 'true' : 'false'}" class="cursor-pointer transition-colors duration-150 ${selecionada? 'bg-blue-100 border-l-2 border-blue-900 hover:bg-blue-200': 'hover:bg-slate-200'}">
         <td class="px-2 py-3">${escapeHtml(i.nome || i.endereco_mac)}</td>
         <td class="px-2 py-3">${escapeHtml(i.microsservico)}</td>
         <td class="px-2 py-3 text-center"><span
