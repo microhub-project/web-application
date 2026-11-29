@@ -107,8 +107,8 @@ const configurarMenuMobile = () => {
         botao.setAttribute("aria-expanded", menuAberto);
 
         botao.querySelector("span").innerHTML = menuAberto
-            ? `<i class="fa-solid fa-server"></i> Fechar lista de instâncias`
-            : `<i class="fa-solid fa-server"></i> Selecionar instância`;
+    ? `<i class="fa-solid fa-server"></i> Fechar lista de instâncias`
+    : `<i class="fa-solid fa-server"></i> Selecionar instância`;
 
         icone.classList.toggle("fa-chevron-down", !menuAberto);
         icone.classList.toggle("fa-chevron-up", menuAberto);
@@ -139,29 +139,101 @@ const fecharMenuMobile = () => {
 
 // PESQUISA DE INSTÂNCIAS
 
+// PESQUISA E FILTROS DE INSTÂNCIAS
+
 const configurarPesquisa = () => {
     const inputBuscar = document.getElementById("inputBuscar");
+    const filtroCusto = document.getElementById("filtroCusto");
+    const filtroStatus = document.getElementById("filtroStatus");
 
-    if (!inputBuscar) return;
+    if (inputBuscar) {
+        inputBuscar.addEventListener("input", aplicarFiltros);
+    }
 
-    inputBuscar.addEventListener("input", () => {
-        const pesquisa = inputBuscar.value.toLowerCase().trim();
+    if (filtroCusto) {
+        filtroCusto.addEventListener("change", aplicarFiltros);
+    }
 
-        const instanciasFiltradas = listaInstancias.filter(instance => {
-            const nome = (
-                instance.nome ||
-                instance.endereco_mac ||
-                ""
-            ).toLowerCase();
+    if (filtroStatus) {
+        filtroStatus.addEventListener("change", aplicarFiltros);
+    }
+};
 
-            const tipo = (instance.tipo || "").toLowerCase();
+// APLICA TODOS OS FILTROS
 
-            return nome.includes(pesquisa) ||
-                tipo.includes(pesquisa);
-        });
+const aplicarFiltros = () => {
+    const inputBuscar = document.getElementById("inputBuscar");
+    const filtroCusto = document.getElementById("filtroCusto");
+    const filtroStatus = document.getElementById("filtroStatus");
 
-        renderizarInstancias(instanciasFiltradas);
+    const pesquisa = inputBuscar
+        ? inputBuscar.value.toLowerCase().trim()
+        : "";
+
+    const faixaCusto = filtroCusto ? filtroCusto.value : "";
+    const statusSelecionado = filtroStatus ? filtroStatus.value : "";
+
+    // Define o intervalo de custo selecionado.
+
+    let custoMinimo = 0;
+    let custoMaximo = Infinity;
+
+    if (faixaCusto === "0-50") {
+        custoMinimo = 0;
+        custoMaximo = 50;
+    } else if (faixaCusto === "50-100") {
+        custoMinimo = 50;
+        custoMaximo = 100;
+    } else if (faixaCusto === "100-200") {
+        custoMinimo = 100;
+        custoMaximo = 200;
+    } else if (faixaCusto === "200+") {
+        custoMinimo = 200;
+        custoMaximo = Infinity;
+    }
+
+    const instanciasFiltradas = listaInstancias.filter(instance => {
+
+        // FILTRO DE PESQUISA
+
+        const nome = (
+            instance.nome ||
+            instance.endereco_mac ||
+            ""
+        ).toLowerCase();
+
+        const tipo = (instance.tipo || "").toLowerCase();
+
+        const correspondePesquisa =
+            nome.includes(pesquisa) ||
+            tipo.includes(pesquisa);
+
+        // FILTRO DE CUSTO
+
+        const custo = Number(instance.custo_mensal);
+
+        const correspondeCusto = faixaCusto === "" ||
+            (
+                Number.isFinite(custo) &&
+                custo >= custoMinimo &&
+                custo < custoMaximo
+            );
+
+        // FILTRO DE STATUS
+
+        const status = instance.analise?.status || "sem_dados";
+
+        const correspondeStatus = statusSelecionado === "" ||
+            status === statusSelecionado;
+
+        // TODOS OS FILTROS PRECISAM SER ATENDIDOS.
+
+        return correspondePesquisa &&
+            correspondeCusto &&
+            correspondeStatus;
     });
+
+    renderizarInstancias(instanciasFiltradas);
 };
 
 // RENDERIZAR LISTA DE INSTÂNCIAS
@@ -296,10 +368,10 @@ const loadInstances = async () => {
             return;
         }
 
-        renderizarInstancias(listaInstancias);
+       aplicarFiltros();
 
-        // Seleciona automaticamente a primeira instância.
-        await loadInstance(listaInstancias[0].uuid);
+// Seleciona automaticamente a primeira instância.
+await loadInstance(listaInstancias[0].uuid);
 
     } catch (erro) {
         console.error("Erro ao carregar instâncias:", erro);
@@ -323,16 +395,16 @@ const loadInstance = async (uuid) => {
     }
 
     try {
-        const response = await fetch(
-            `/finance-individual/listar-itens-instancia/${uuid}`,
-            {
-                method: "GET",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${token}`
-                }
-            }
-        );
+     const response = await fetch(
+    `/finance-individual/listar-itens-instancia/${uuid}`,
+    {
+        method: "GET",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+        }
+    }
+);
 
         if (response.status === 401 || response.status === 403) {
             logout();
@@ -507,60 +579,58 @@ const renderizarDetalhes = (instance) => {
 
         <!-- ESCALABILIDADE -->
 
-        <div class="flex flex-col gap-8 row-span-1
-                    col-span-1 min-w-0">
+       <div class="grid grid-rows-2 gap-3 row-span-1
+    col-span-1 min-w-0 min-h-0 h-full">
 
-            <div id="verticalContainer"
-                 class="flex flex-col gap-4 w-full flex-1 min-w-0">
+    <div id="verticalContainer"
+        class="flex flex-col gap-2 w-full min-w-0 min-h-0">
 
-                <div class="w-full rounded-lg p-3 bg-blue-400
-                            border-[1px] border-blue-900 flex
-                            justify-center items-center text-xl font-bold">
-
-                    Vertical
-                </div>
-
-                ${renderizarRecomendacaoVertical(
-                    instance,
-                    recomendacaoVertical,
-                    analise.status
-                )}
-            </div>
-
-            <div id="horizontalContainer"
-                 class="flex flex-col gap-4 w-full flex-1 min-w-0">
-
-                <div class="w-full rounded-lg p-3 bg-blue-400
-                            border-[1px] border-blue-900 flex
-                            justify-center items-center text-xl font-bold">
-
-                    Horizontal
-                </div>
-
-                ${renderizarRecomendacaoHorizontal(
-                    instance,
-                    recomendacaoHorizontal,
-                    analise.status
-                )}
-            </div>
+        <div class="w-full rounded-lg p-2 bg-blue-400
+            border-[1px] border-blue-900 flex
+            justify-center items-center text-lg font-bold shrink-0">
+            Vertical
         </div>
+
+        ${renderizarRecomendacaoVertical(
+            instance,
+            recomendacaoVertical,
+            analise.status
+        )}
+    </div>
+
+    <div id="horizontalContainer"
+        class="flex flex-col gap-2 w-full min-w-0 min-h-0">
+
+        <div class="w-full rounded-lg p-2 bg-blue-400
+            border-[1px] border-blue-900 flex
+            justify-center items-center text-lg font-bold shrink-0">
+            Horizontal
+        </div>
+
+        ${renderizarRecomendacaoHorizontal(
+            instance,
+            recomendacaoHorizontal,
+            analise.status
+        )}
+    </div>
+</div>
 
         <!-- GRÁFICO DE ROSCA -->
 
-        <div class="flex flex-col gap-6 row-span-1
+        <div class="flex flex-col gap-6 row-span-1 h-full
                     col-span-1 min-w-0">
 
-            <div class="h-full min-h-[380px] mt-1 bg-white
-                        rounded-2xl border-[1px] border-slate-500
-                        w-full flex flex-col items-center gap-3
-                        py-6 px-4 max-md:min-h-[300px]">
+            <div class="min-h-[380px] mt-1 bg-white h-full
+            rounded-2xl border-[1px] border-slate-500
+            w-full flex flex-col items-center gap-32
+            py-6 px-4 max-md:min-h-[300px]">
 
                 <div class="text-center text-xl font-bold">
                     Porcentagem de utilização
                 </div>
 
-                <div class="relative flex-1 min-h-0 w-full">
-                    <canvas id="graficoRosca"></canvas>
+               <div class="relative w-full h-64 shrink-0">
+                  <canvas id="graficoRosca"></canvas>
                 </div>
             </div>
         </div>
@@ -591,12 +661,10 @@ const renderizarRecomendacaoVertical = (
             mensagem = "Não há leituras suficientes para recomendar uma alteração.";
         }
 
-
         return `
-            <div class="bg-white flex min-h-44 p-4 text-center
-                        w-full rounded-xl border-[1px]
-                        border-slate-500 justify-center items-center">
-
+            <div class="bg-white flex flex-1 min-h-0 p-2 text-center
+                        text-xs w-full rounded-xl border border-slate-500
+                        justify-center items-center">
                 ${mensagem}
             </div>
         `;
@@ -615,53 +683,56 @@ const renderizarRecomendacaoVertical = (
         ? "text-red-600"
         : "text-green-600";
 
-    const sinal = aumentando ? ">" : "<";
+    const sinal = aumentando
+        ? '<i class="ph-bold ph-arrow-right text-base shrink-0"></i>'
+        : '<i class="ph-bold ph-arrow-left text-base shrink-0"></i>';
 
     return `
-        <div class="bg-white flex flex-col gap-4 p-4
-                    w-full rounded-xl border-[1px] border-slate-500">
+        <div class="bg-white flex flex-col flex-1 min-h-0
+                    gap-1.5 p-2 w-full min-w-0 pt-8
+                    rounded-xl border border-slate-500 text-xl">
 
             <div class="text-center font-bold ${cor}">
                 ${titulo}
             </div>
 
             <div class="grid grid-cols-[1fr_auto_1fr]
-                        items-center gap-2 text-center">
+                        items-center gap-1 text-center">
 
-                <div>
+                <div class="min-w-0">
                     <div class="font-bold break-words">
                         ${escaparHtml(atual.tipo || atual.nome)}
                     </div>
 
-                    <div class="text-sm text-slate-500">
+                    <div class="text-xs text-slate-500">
                         ${atual.cpu} CPU
                     </div>
 
-                    <div class="text-sm text-slate-500">
+                    <div class="text-xs text-slate-500">
                         ${atual.ram} GB RAM
                     </div>
                 </div>
 
-                <span class="text-2xl font-bold">
+                <span class="text-lg font-bold">
                     ${sinal}
                 </span>
 
-                <div>
+                <div class="min-w-0">
                     <div class="font-bold break-words">
                         ${escaparHtml(recomendado.nome)}
                     </div>
 
-                    <div class="text-sm text-slate-500">
+                    <div class="text-xs text-slate-500">
                         ${recomendado.cpu} CPU
                     </div>
 
-                    <div class="text-sm text-slate-500">
+                    <div class="text-xs text-slate-500">
                         ${recomendado.ram} GB RAM
                     </div>
                 </div>
             </div>
 
-            <div class="text-center text-sm text-slate-500">
+            <div class="text-center text-xs text-slate-500">
                 Custo computacional:
                 ${formatarMoeda(atual.custo_computacao)}
                 →
@@ -670,6 +741,7 @@ const renderizarRecomendacaoVertical = (
         </div>
     `;
 };
+
 
 // RECOMENDAÇÃO HORIZONTAL
 
@@ -680,6 +752,10 @@ const renderizarRecomendacaoHorizontal = (
 ) => {
     if (!recomendacao) {
         let mensagem = "A escalabilidade horizontal é indicada somente em casos de super-utilização.";
+
+        if (status === "super_utilizada") {
+            mensagem = "Não foi encontrado um tipo de instância que mantenha CPU e RAM na faixa estável após o balanceamento.";
+        }
 
         if (status === "sub_utilizada") {
             mensagem = "Não é necessário adicionar instâncias. A recomendação é avaliar a redução vertical.";
@@ -694,57 +770,157 @@ const renderizarRecomendacaoHorizontal = (
         }
 
         return `
-            <div class="bg-white flex h-full text-center w-full
-                        rounded-xl border-[1px] border-slate-500
-                        justify-center items-center min-h-44 p-4">
+            <div class="bg-white flex flex-1 min-h-0 p-2 text-center
+                        text-xs w-full rounded-xl border border-slate-500
+                        justify-center items-center">
                 ${mensagem}
             </div>
         `;
     }
 
-    if (!Number.isInteger(recomendacao.quantidade) ||
-        recomendacao.quantidade < 1) {
+    const tipoAtual = recomendacao.tipo_atual;
+    const tipoNovo = recomendacao.tipo_recomendado;
 
-        return `
-            <div class="bg-white flex h-full text-center w-full
-                        rounded-xl border-[1px] border-slate-500
-                        justify-center items-center min-h-44 p-4">
-                Não foi possível calcular a quantidade de instâncias
-                necessárias para distribuir a carga.
-            </div>
-        `;
-    }
+    const custoAtual = Number(instance.custo_mensal) || 0;
 
-    const quantidade = recomendacao.quantidade;
+    const custoNovo =
+        (Number(tipoNovo.custo_computacao) || 0) +
+        (Number(instance.custo_armazenamento) || 0);
+
+    const custoTotalProjetado = custoAtual + custoNovo;
+
+    const usoCPU = recomendacao.uso_cpu_projetado;
+    const usoRAM = recomendacao.uso_ram_projetado;
 
     return `
-        <div class="bg-white flex flex-col gap-4 text-center
-                    w-full rounded-xl border-[1px] border-slate-500
-                    justify-center items-center min-h-44 p-5">
+        <div class="bg-white flex flex-col flex-1 min-h-0
+            gap-1 p-2 w-full min-w-0
+            rounded-xl border border-slate-500 text-xs
+            overflow-hidden">
 
-            <div class="text-red-600 font-bold">
-                Adicionar capacidade horizontal
+            <!-- TÍTULO -->
+
+            <div class="text-center font-bold text-red-600">
+                Adicionar capacidade
             </div>
 
-            <div class="text-5xl font-bold text-blue-700">
-                +${quantidade}
+            <!-- INSTÂNCIAS -->
+
+            <div class="grid grid-cols-[1fr_auto_1fr]
+                        items-center gap-1 text-center min-w-0">
+
+                <div class="min-w-0">
+                    <div class="font-bold break-words">
+                        ${escaparHtml(tipoAtual.tipo || tipoAtual.nome)}
+                    </div>
+
+                    <div class="text-[11px] text-slate-500">
+                        Atual
+                    </div>
+
+                    <div class="text-[11px] text-slate-500">
+                        ${tipoAtual.cpu} CPU · ${tipoAtual.ram} GB RAM
+                    </div>
+
+                    <div class="font-semibold text-[11px] mt-0.5">
+                        ${formatarMoeda(custoAtual)}
+                    </div>
+                </div>
+
+                <div class="flex flex-col items-center">
+                    <i class="ph-bold ph-plus text-base"></i>
+
+                    <span class="text-[11px] font-bold text-blue-700">
+                        1 nova
+                    </span>
+
+                    <i class="ph-bold ph-arrow-right text-base"></i>
+                </div>
+
+                <div class="min-w-0">
+                    <div class="font-bold break-words">
+                        ${escaparHtml(tipoNovo.nome || tipoNovo.tipo)}
+                    </div>
+
+                    <div class="text-[11px] text-slate-500">
+                        Recomendada
+                    </div>
+
+                    <div class="text-[11px] text-slate-500">
+                        ${tipoNovo.cpu} CPU · ${tipoNovo.ram} GB RAM
+                    </div>
+
+                    <div class="font-semibold text-[11px] mt-0.5">
+                        ${formatarMoeda(custoNovo)}
+                    </div>
+                </div>
+
             </div>
 
-            <div>
-                ${quantidade === 1
-                    ? "nova instância"
-                    : "novas instâncias"}
-                do tipo
-                <strong>${escaparHtml(instance.tipo)}</strong>
+            <!-- UTILIZAÇÃO PROJETADA -->
+
+            <div class="border-t border-slate-300 pt-1.5
+                        flex flex-col gap-0.5">
+
+                <div class="text-center font-bold text-[11px]">
+                    Utilização projetada
+                </div>
+
+                <div class="flex justify-around gap-1">
+
+                    <div class="text-center">
+                        <span class="text-slate-500">CPU:</span>
+
+                        <strong class="text-green-600">
+                            ${formatarPercentual(usoCPU)}
+                        </strong>
+                    </div>
+
+                    <div class="text-center">
+                        <span class="text-slate-500">RAM:</span>
+
+                        <strong class="text-green-600">
+                            ${formatarPercentual(usoRAM)}
+                        </strong>
+                    </div>
+
+                </div>
             </div>
 
-            <div class="text-sm text-slate-500">
-                A capacidade adicional permitirá distribuir
-                a carga de trabalho entre as instâncias.
+            <!-- CUSTOS -->
+
+            <div class="border-t border-slate-300 pt-1.5
+                        flex flex-col gap-0.5">
+
+                <div class="flex justify-between gap-1 text-[11px]">
+                    <span class="text-slate-500">
+                        Custo adicional:
+                    </span>
+
+                    <strong class="text-red-600 text-right">
+                        +${formatarMoeda(custoNovo)}
+                    </strong>
+                </div>
+
+                <div class="flex justify-between gap-1 text-[11px]">
+                    <span class="text-slate-500">
+                        Novo custo mensal:
+                    </span>
+
+                    <strong class="text-blue-700 text-right">
+                        ${formatarMoeda(custoTotalProjetado)}
+                    </strong>
+                </div>
+
             </div>
+
         </div>
     `;
 };
+
+
+
+
 // GRÁFICOS
 
 const carregarGraficos = (analise) => {
@@ -791,11 +967,55 @@ const carregarGraficos = (analise) => {
                 responsive: true,
                 maintainAspectRatio: false,
 
-                plugins: {
-                    legend: {
-                        display: false
+               plugins: {
+    legend: {
+        display: false
+    },
+
+    annotation: {
+        annotations: {
+            limiteSubutilizacao: {
+                type: "line",
+                yMin: 50,
+                yMax: 50,
+                borderColor: "#EAB308",
+                borderWidth: 2,
+                borderDash: [6, 4],
+
+                label: {
+                    display: true,
+                    content: "50% - Subutilização",
+                    position: "end",
+                    backgroundColor: "#EAB308",
+                    color: "#FFFFFF",
+                    font: {
+                        weight: "bold"
                     }
-                },
+                }
+            },
+
+            limiteSuperutilizacao: {
+                type: "line",
+                yMin: 80,
+                yMax: 80,
+                borderColor: "#DC2626",
+                borderWidth: 2,
+                borderDash: [6, 4],
+
+                label: {
+                    display: true,
+                    content: "80% - Superutilização",
+                    position: "end",
+                    backgroundColor: "#DC2626",
+                    color: "#FFFFFF",
+                    font: {
+                        weight: "bold"
+                    }
+                }
+            }
+        }
+    }
+},
 
                 scales: {
                     y: {
@@ -867,11 +1087,11 @@ const carregarGraficos = (analise) => {
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
 
-                ctx.fillText(
-                    `${Math.round(usoMedioNumerico)}%`,
-                    ponto.x,
-                    ponto.y
-                );
+               ctx.fillText(
+    `${Math.round(usoMedioNumerico)}%`,
+    ponto.x,
+    ponto.y
+);
 
                 ctx.restore();
             }
@@ -916,7 +1136,7 @@ const carregarGraficos = (analise) => {
                             usePointStyle: true,
                             pointStyle: "circle",
                             boxWidth: 10,
-                            boxHeight: 10,
+                            boxHeight: 10 ,
                             padding: 14
                         }
                     },
