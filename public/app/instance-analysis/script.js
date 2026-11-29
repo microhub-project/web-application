@@ -743,6 +743,7 @@ const aplicarLimitesNoGrafico = (card) => {
     : false;
 };
 
+
 const getAlerts = async () => {
   const token = sessionStorage.getItem('JWT_TOKEN');
   const userData = getUserSession();
@@ -776,11 +777,24 @@ const getAlerts = async () => {
       return showToast(body.message || "Erro interno do servidor", "error");
     }
 
-    alertas = body.data || [];
+    if (!response.ok) {
+      return showToast(body.message || "Erro ao carregar alertas", "error");
+    }
+
+    if (Array.isArray(body.data)) {
+      alertas = body.data;
+    } else if (Array.isArray(body.data?.alerts)) {
+      alertas = body.data.alerts;
+    } else {
+      console.error("Formato inesperado dos alertas:", body);
+      alertas = [];
+    }
+
     mostrarInstancias();
     mostrarAlertas();
+
   } catch (e) {
-    console.error(e);
+    console.error("Erro ao buscar alertas:", e);
     showToast("Algo deu errado ao carregar os alertas.", "error");
   }
 };
@@ -794,15 +808,18 @@ const updateAlertStatus = async (botao) => {
     return showToast("Sessão inválida, faça login novamente", "warning");
   }
 
+  const acao = botao.dataset.acao;
+
+  if (acao === 'concluir' && !confirm('Deseja concluir este alerta?')) return;
+
   botao.disabled = true;
 
-  const body = {
-    "uuid": botao.dataset.alerta,
-    "status": Number(botao.dataset.novoStatus)
-  };
+  const body = acao === 'concluir'
+    ? { "uuid": botao.dataset.alerta }
+    : { "uuid": botao.dataset.alerta, "resolvido_por": userData.userUUID };
 
   try {
-    const atualizar = await fetch("/alerts/resolver", {
+    const atualizar = await fetch(acao === 'concluir' ? "/alerts/concluir" : "/alerts/resolver", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -842,9 +859,23 @@ const updateAlertStatus = async (botao) => {
   }
 };
 
+const alertaPertenceAInstancia = (alerta, instance_uuid) => {
+  if (alerta.instancia_uuid) return alerta.instancia_uuid === instance_uuid;
+
+  const instancia = instancias.find((i) => i.uuid === instance_uuid);
+  return Boolean(instancia) && alerta.instancia === instancia.nome;
+};
+
+const unidadeDoAlerta = (alerta) => {
+  if (alerta.unidade_medida) return alerta.unidade_medida;
+
+  const componente = componentes.find((c) => c.nome === alerta.componente);
+  return componente ? componente.unidade_medida : '';
+};
+
 const statusDaInstancia = (instance_uuid) => {
   const prioridade = alertas
-    .filter((a) => a.instancia_uuid === instance_uuid && Number(a.status) === 1)
+    .filter((a) => alertaPertenceAInstancia(a, instance_uuid) && Number(a.status) !== 0)
     .reduce((max, a) => Math.max(max, a.prioridade), 0);
 
   if (prioridade >= 3) return { texto: 'Crítico', borda: 'border-red-500 bg-red-50 text-red-700', ponto: 'bg-red-600' };
@@ -947,7 +978,7 @@ const selecionarInstancia = async (instance_uuid) => {
 
 const mostrarAlertas = () => {
   const lista = document.getElementById('listaDeAlertas');
-  const doAlertas = instanciaSelecionada ? alertas.filter((a) => a.instancia_uuid === instanciaSelecionada.uuid) : [];
+  const doAlertas = instanciaSelecionada ? alertas.filter((a) => alertaPertenceAInstancia(a, instanciaSelecionada.uuid)) : [];
 
   if (doAlertas.length === 0) {
     lista.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-500">Nenhum alerta registrado para esta instância</td></tr>';
@@ -957,33 +988,37 @@ const mostrarAlertas = () => {
   const severidades = {
     3: { texto: 'Crítico', classe: 'border-red-500 bg-red-50 text-red-700', ponto: 'bg-red-600' },
     2: { texto: 'Atenção', classe: 'border-amber-500 bg-amber-50 text-amber-700', ponto: 'bg-amber-500' },
+    1: { texto: 'Baixa', classe: 'border-slate-400 bg-slate-100 text-slate-700', ponto: 'bg-slate-500' }
   };
 
   lista.innerHTML = doAlertas.map((a) => {
     const sev = severidades[a.prioridade] || severidades[1];
-    const ativo = Number(a.status) === 1;
+    const statusAlerta = Number(a.status);
+    const ativo = statusAlerta !== 0;
     const valor = a.valor_detectado === null ? null : Number(a.valor_detectado);
     const max = a.limite_maximo === null ? null : Number(a.limite_maximo);
     const min = a.limite_minimo === null ? null : Number(a.limite_minimo);
 
 
     let limite = '—';
-    if (valor !== null && max !== null && valor >= max) limite = `Máx. ${formatarValor(max, a.unidade_medida)}`;
-    else if (valor !== null && min !== null && valor <= min) limite = `Mín. ${formatarValor(min, a.unidade_medida)}`;
-    else if (max !== null) limite = `Máx. ${formatarValor(max, a.unidade_medida)}`;
-    else if (min !== null) limite = `Mín. ${formatarValor(min, a.unidade_medida)}`;
+    if (valor !== null && max !== null && valor >= max) limite = `Máx. ${formatarValor(max, unidadeDoAlerta(a))}`;
+    else if (valor !== null && min !== null && valor <= min) limite = `Mín. ${formatarValor(min, unidadeDoAlerta(a))}`;
+    else if (max !== null) limite = `Máx. ${formatarValor(max, unidadeDoAlerta(a))}`;
+    else if (min !== null) limite = `Mín. ${formatarValor(min, unidadeDoAlerta(a))}`;
 
-    const botao = ativo
-      ? `<button type="button" data-alerta="${escapeHtml(a.uuid)}" data-novo-status="0" title="Clique para marcar como resolvido"
-            class="inline-flex rounded-full border border-blue-500 bg-blue-100 text-blue-800 px-2 py-0.5 cursor-pointer disabled:opacity-50">Ativo</button>`
-      : `<button type="button" data-alerta="${escapeHtml(a.uuid)}" data-novo-status="1" title="Clique para reabrir o alerta"
-            class="inline-flex rounded-full border border-emerald-500 bg-emerald-100 text-emerald-800 px-2 py-0.5 cursor-pointer disabled:opacity-50">Resolvido</button>`;
+    const botao = statusAlerta === 2
+      ? `<button type="button" data-alerta="${escapeHtml(a.uuid)}" data-acao="assumir" title="Clique para assumir o alerta"
+            class="inline-flex rounded-full border border-red-500 bg-red-100 text-red-700 px-2 py-0.5 cursor-pointer disabled:opacity-50">Pendente</button>`
+      : statusAlerta === 1
+        ? `<button type="button" data-alerta="${escapeHtml(a.uuid)}" data-acao="concluir" title="Clique para concluir o alerta"
+            class="inline-flex rounded-full border border-amber-500 bg-amber-100 text-amber-700 px-2 py-0.5 cursor-pointer disabled:opacity-50">Em trabalho</button>`
+        : `<span class="inline-flex rounded-full border border-emerald-500 bg-emerald-100 text-emerald-800 px-2 py-0.5">Resolvido</span>`;
 
     return `
       <tr>
         <td class="py-3 px-2">${formatarDataHora(a.criado_em)}</td>
         <td class="py-3 px-2 text-center" title="${escapeHtml(a.descricao || '')}">${escapeHtml(a.componente)}</td>
-        <td class="py-3 px-2 text-center">${valor === null ? '—' : formatarValor(valor, a.unidade_medida)}</td>
+        <td class="py-3 px-2 text-center">${valor === null ? '—' : formatarValor(valor, unidadeDoAlerta(a))}</td>
         <td class="py-3 px-2 text-center">${limite}</td>
         <td class="py-3 px-2 text-center"><span
             class="inline-flex items-center gap-1 rounded-full border ${sev.classe} px-2 py-0.5"><span
