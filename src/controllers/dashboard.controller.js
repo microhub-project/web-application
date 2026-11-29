@@ -117,6 +117,7 @@ async function carregar(req, res) {
 
       alertasPorInstancia: porInstancia.map(function (i) {
         return {
+          instanciaUuid: i.instancia_uuid,
           instancia: i.instancia,
           total: Number(i.em_30_dias),
           criticos: Number(i.criticos),

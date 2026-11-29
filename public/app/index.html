@@ -165,16 +165,16 @@
 
       <div class="flex justify-between items-start w-full flex-col xl:flex-row gap-4">
         <div>
-          <h1 class="text-3xl text-blue-950 font-extrabold mb-2">Monitoramento da Infraestrutura</h1>
-          <h2 class="text-lg text-blue-950 font-thin">Panorama operacional de todas as instâncias da infraestrutura</h2>
+          <h1 class="text-2xl min-[1700px]:text-3xl whitespace-nowrap text-blue-950 font-extrabold mb-2">Monitoramento da Infraestrutura</h1>
+          <h2 class="text-base min-[1700px]:text-lg text-blue-950 font-thin">Panorama operacional de <b class="font-bold">todas as instâncias</b> da infraestrutura</h2>
         </div>
 
-        <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex items-center gap-3 shrink-0">
           <span id="total-instancias"
-            class="bg-blue-800 text-slate-50 text-xl font-base px-4 py-3 rounded-lg shadow-sm">-- instâncias monitoradas</span>
+            class="bg-blue-800 text-slate-50 text-base min-[1700px]:text-xl font-base px-4 py-3 rounded-lg shadow-sm whitespace-nowrap">-- instâncias monitoradas</span>
           <div
-            class="flex items-center gap-3 text-sm text-slate-500 bg-slate-100 px-5 py-3 rounded-lg border border-blue-900 shadow-sm">
-            <i class="ph ph-clock text-xl text-slate-400"></i>
+            class="flex items-center gap-2 min-[1700px]:gap-3 text-xs min-[1700px]:text-sm text-slate-500 bg-slate-100 px-4 min-[1700px]:px-5 py-3 rounded-lg border border-blue-900 shadow-sm whitespace-nowrap">
+            <i class="ph ph-clock text-lg min-[1700px]:text-xl text-slate-400"></i>
             <span>Última atualização: <span id="data-atualizacao" class="font-bold text-slate-800">Carregando...</span></span>
           </div>
         </div>
@@ -187,11 +187,11 @@
         <div id="card-alerta"
           class="rounded-xl border border-blue-900 bg-slate-100 text-slate-900 overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
           <div class="relative flex-1 flex flex-col items-center justify-center pt-12 pb-3 px-4">
-            <h2 class="absolute top-4 left-5 text-lg font-bold">Alertas</h2>
+            <h2 class="absolute top-4 left-4 text-base font-bold whitespace-nowrap">Alertas</h2>
             <i id="icone-alerta"
               class="ph-bold ph-warning absolute top-3 right-3 text-lg p-2 rounded border border-current"></i>
             <p id="valor-alerta" class="text-6xl font-base leading-none">-</p>
-            <p id="texto-alerta" class="text-sm mt-3 text-slate-500 text-center">&nbsp;</p>
+            <p id="texto-alerta" class="text-xs 2xl:text-sm whitespace-nowrap mt-3 text-slate-500 text-center">&nbsp;</p>
           </div>
           <p id="mes-alerta" class="text-center text-xl py-2 bg-slate-200 text-slate-600 border-t border-slate-300">-- em 30 dias</p>
         </div>
@@ -199,11 +199,11 @@
         <div
           class="rounded-xl border bg-blue-50 border-blue-900 text-blue-900 overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
           <div class="relative flex-1 flex flex-col items-center justify-center pt-12 pb-3 px-5">
-            <h2 class="absolute top-4 left-5 text-lg font-bold">Mais alertado</h2>
+            <h2 class="absolute top-4 left-4 text-base font-bold whitespace-nowrap">Mais alertado</h2>
             <i id="icone-mais-alertado"
               class="ph-bold ph-cpu absolute top-3 right-3 text-lg p-2 rounded border border-current"></i>
-            <p id="valor-mais-alertado" class="text-5xl font-medium leading-none text-slate-400">—</p>
-            <p id="detalhe-mais-alertado" class="text-base mt-3 text-slate-600">Sem alertas</p>
+            <p id="valor-mais-alertado" class="text-4xl 2xl:text-5xl whitespace-nowrap font-medium leading-none text-slate-400">—</p>
+            <p id="detalhe-mais-alertado" class="text-sm 2xl:text-base whitespace-nowrap mt-3 text-slate-600">Sem alertas</p>
             <div class="w-full h-2 mt-3 bg-slate-200 rounded-full overflow-hidden">
               <div id="barra-mais-alertado" class="h-full bg-red-600 rounded-full" style="width: 0%"></div>
             </div>
@@ -216,10 +216,10 @@
         <div
           class="rounded-xl border bg-blue-50 border-blue-900 text-blue-900 overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
           <div class="relative flex-1 flex flex-col items-center justify-center pt-12 pb-3 px-5">
-            <h2 class="absolute top-4 left-5 text-lg font-bold">Horário de pico</h2>
+            <h2 class="absolute top-4 left-4 text-base font-bold whitespace-nowrap">Horário de pico</h2>
             <i class="ph-bold ph-clock-countdown absolute top-3 right-3 text-lg p-2 rounded border border-current"></i>
-            <p id="valor-pico" class="text-5xl font-medium leading-none text-slate-400">—</p>
-            <p id="detalhe-pico" class="text-base mt-3 text-slate-600">Sem alertas</p>
+            <p id="valor-pico" class="text-4xl 2xl:text-5xl whitespace-nowrap font-medium leading-none text-slate-400">—</p>
+            <p id="detalhe-pico" class="text-sm 2xl:text-base whitespace-nowrap mt-3 text-slate-600">Sem alertas</p>
           </div>
           <p class="text-center text-base py-2 bg-slate-200 text-slate-600 border-t border-slate-300">
             <i class="ph-bold ph-calendar-blank"></i> 30 dias
@@ -229,12 +229,12 @@
         <div
           class="rounded-xl border bg-blue-50 border-blue-900 text-blue-900 overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
           <div class="relative flex-1 flex flex-col items-center justify-center pt-12 pb-3 px-5">
-            <h2 class="absolute top-4 left-5 text-lg font-bold">Variação semanal</h2>
+            <h2 class="absolute top-4 left-4 text-base font-bold whitespace-nowrap">Variação semanal</h2>
             <i id="icone-variacao"
               class="ph-bold ph-trend-up absolute top-3 right-3 text-lg p-2 rounded border border-current"></i>
-            <p id="valor-variacao" class="text-5xl font-medium leading-none text-slate-400">—</p>
-            <p id="detalhe-variacao" class="text-base mt-3 text-slate-600">-- alertas</p>
-            <p id="anterior-variacao" class="text-sm text-slate-500">semana passada: --</p>
+            <p id="valor-variacao" class="text-4xl 2xl:text-5xl whitespace-nowrap font-medium leading-none text-slate-400">—</p>
+            <p id="detalhe-variacao" class="text-sm 2xl:text-base whitespace-nowrap mt-3 text-slate-600">-- alertas</p>
+            <p id="anterior-variacao" class="text-xs 2xl:text-sm whitespace-nowrap text-slate-500">semana passada: --</p>
           </div>
           <p class="text-center text-base py-2 bg-slate-200 text-slate-600 border-t border-slate-300">
             <i class="ph-bold ph-calendar-blank"></i> 7 dias
@@ -244,10 +244,10 @@
         <div id="card-carga"
           class="rounded-xl border bg-blue-50 border-blue-900 text-blue-900 overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
           <div class="relative flex-1 flex flex-col items-center justify-center pt-12 pb-3 px-5">
-            <h2 class="absolute top-4 left-5 text-lg font-bold">Carga da equipe</h2>
+            <h2 class="absolute top-4 left-4 text-base font-bold whitespace-nowrap">Carga da equipe</h2>
             <i class="ph-bold ph-users-three absolute top-3 right-3 text-lg p-2 rounded border border-current"></i>
-            <p id="valor-carga" class="text-5xl font-medium leading-none text-slate-400">—</p>
-            <p id="status-carga" class="text-base mt-3 text-slate-600">Sem dados da equipe</p>
+            <p id="valor-carga" class="text-4xl 2xl:text-5xl whitespace-nowrap font-medium leading-none text-slate-400">—</p>
+            <p id="status-carga" class="text-sm 2xl:text-base whitespace-nowrap mt-3 text-slate-600">Sem dados da equipe</p>
             <div class="relative w-full h-2 mt-3 bg-slate-200 rounded-full">
               <div id="barra-carga" class="h-full rounded-full bg-green-600" style="width: 0%"></div>
               <span class="absolute -top-1 h-4 w-0.5 bg-slate-800" style="left: 66.6%" title="Meta: 100%"></span>
@@ -267,8 +267,11 @@
             <span class="text-sm text-red-700 bg-red-50 border border-red-700 rounded-full px-3 py-1">
               <i class="ph ph-wrench"></i> Instâncias que necessitam de manutenção
             </span>
-            <p class="text-base text-slate-500 lg:ml-auto">Clique na instância para inspecionar</p>
+            <a href="../app/alerts/index.html" class="ml-auto text-sm font-bold text-blue-900 hover:underline whitespace-nowrap">
+              Ver todos <i class="ph-bold ph-arrow-right"></i>
+            </a>
           </div>
+          <p class="text-base text-slate-500 -mt-2 mb-2">Clique na instância para inspecionar</p>
 
           <div class="overflow-auto scroll-visivel lg:flex-1 lg:min-h-0">
             <table class="w-full text-left text-sm min-w-[560px]">
@@ -287,8 +290,14 @@
 
         <div class="min-w-0 lg:min-h-0 bg-slate-100 rounded-xl border border-blue-900 p-5 md:p-6 lg:p-4 flex flex-col">
           <h2 class="text-xl font-bold">Alertas por Instância</h2>
-          <p class="text-base text-slate-500 mt-1 mb-4">Ranking de alertas nos últimos 30 dias</p>
-          <div id="lista-alertas-instancia" class="flex flex-col gap-6 lg:gap-2 mt-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto scroll-visivel"></div>
+          <div class="flex items-center justify-between gap-3 mt-1 mb-3">
+            <p class="text-base text-slate-500">Últimos 30 dias</p>
+            <div class="text-xs flex gap-3 whitespace-nowrap">
+              <span class="flex items-center gap-1"><span class="inline-block size-3 rounded-sm bg-red-500"></span>Crítico</span>
+              <span class="flex items-center gap-1"><span class="inline-block size-3 rounded-sm bg-yellow-300"></span>Atenção</span>
+            </div>
+          </div>
+          <div id="lista-alertas-instancia" class="flex flex-col justify-center gap-4 lg:gap-3 lg:flex-1 lg:min-h-0"></div>
         </div>
       </div>
 
@@ -305,7 +314,10 @@
                 <span class="flex items-center gap-2"><span class="inline-block size-3 rounded-sm bg-red-500"></span>Crítico</span>
                 <span class="flex items-center gap-2"><span class="inline-block size-3 rounded-sm bg-yellow-300"></span>Atenção</span>
               </div>
-              <span class="text-slate-500">- - - Capacidade média da equipe: <span id="legenda-capacidade" class="font-bold">--</span> alertas/dia</span>
+              <span class="text-slate-500 whitespace-nowrap">- - - Capacidade da equipe: <span id="legenda-capacidade" class="font-bold">--</span>/dia</span>
+              <a href="../app/reports/index.html" class="font-bold text-blue-900 hover:underline">
+                Ver relatórios <i class="ph-bold ph-arrow-right"></i>
+              </a>
             </div>
           </div>
           <div class="relative w-full h-[340px] mt-4 lg:mt-2 lg:h-auto lg:flex-1 lg:min-h-0">
@@ -317,10 +329,10 @@
           <h2 class="text-xl font-bold">Alertas por Componente</h2>
           <p class="text-base text-slate-500 mt-1 mb-4">Distribuição nos últimos 30 dias</p>
           <div class="flex-1 min-h-0 flex flex-col xl:flex-row items-center justify-center gap-6">
-            <div class="relative w-48 h-48 shrink-0 lg:h-full lg:max-h-48 lg:w-auto lg:aspect-square">
+            <div class="relative size-48 lg:size-40 shrink-0">
               <canvas id="grafico-componente"></canvas>
             </div>
-            <ul id="legenda-componente" class="text-sm flex flex-col gap-2 w-full xl:w-auto xl:min-w-[130px]"></ul>
+            <ul id="legenda-componente" class="text-sm flex flex-col gap-2 w-full xl:w-auto xl:min-w-0 xl:flex-1 pr-1"></ul>
           </div>
         </div>
       </div>

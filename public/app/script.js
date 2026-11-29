@@ -33,9 +33,9 @@ const dadosExemplo = {
   ],
 
   alertasPorInstancia: [
-    { instancia: 'pagamento-01', total: 6, criticos: 4, atencao: 2 },
-    { instancia: 'notificação-01', total: 4, criticos: 1, atencao: 3 },
-    { instancia: 'autenticação-03', total: 2, criticos: 0, atencao: 2 }
+    { instanciaUuid: 'uuid-1', instancia: 'pagamento-01', total: 6, criticos: 4, atencao: 2 },
+    { instanciaUuid: 'uuid-2', instancia: 'notificação-01', total: 4, criticos: 1, atencao: 3 },
+    { instanciaUuid: 'uuid-3', instancia: 'autenticação-03', total: 2, criticos: 0, atencao: 2 }
   ],
 
   volume7Dias: [
@@ -100,7 +100,7 @@ const iconePorComponente = {
   'Processos zumbi': 'ph-skull'
 };
 
-const coresRosca = ['#ef4444', '#facc15', '#3b82f6', '#22c55e'];
+const coresRosca = ['#BC4C96', '#F97316', '#3b82f6', '#22c55e'];
 const corOutros = '#94a3b8';
 
 const corCritico = '#f44336';
@@ -313,7 +313,7 @@ function renderizarTabelaAlertas(alertas) {
       ? `<span class="inline-flex items-center gap-2 text-base font-bold bg-red-50 text-red-700 border border-red-700 rounded-full px-3 py-1"><span class="size-2 rounded-full bg-red-600"></span>Crítico</span>`
       : `<span class="inline-flex items-center gap-2 text-base font-bold bg-amber-50 text-amber-800 border border-amber-500 rounded-full px-3 py-1"><span class="size-2 rounded-full bg-amber-500"></span>Atenção</span>`;
 
-    const link = `../instance-analysis/index.html?uuid=${encodeURIComponent(a.instanciaUuid)}`;
+    const link = `../app/instance-analysis/index.html?uuid=${encodeURIComponent(a.instanciaUuid)}`;
 
     return `
       <tr class="border-b border-slate-200 last:border-0">
@@ -344,28 +344,21 @@ function renderizarAlertasPorInstancia(instancias) {
     const parteAtencao = (inst.atencao / inst.total) * 100;
     const detalhe = `${inst.criticos} ${plural(inst.criticos, 'crítico', 'críticos')} • ${inst.atencao} em atenção`;
 
-    function numero(valor) {
-      if (valor > 0) {
-        return valor;
-      }
-      return '';
-    }
+    const link = `../app/instance-analysis/index.html?uuid=${encodeURIComponent(inst.instanciaUuid)}`;
 
     return `
-    <div class="flex flex-col gap-1 lg:flex-1 lg:justify-center lg:min-h-[44px]">
-      <div class="flex justify-between font-medium gap-3 shrink-0">
-        <span class="truncate text-sm" title="${escapeHtml(inst.instancia)}">${escapeHtml(inst.instancia)}</span>
-        <span class="font-bold text-base leading-none">${inst.total}</span>
+    <a href="${link}" class="flex flex-col gap-1.5 hover:text-blue-700" title="${detalhe}">
+      <div class="flex justify-between items-baseline gap-3">
+        <span class="truncate text-sm font-medium">${escapeHtml(inst.instancia)}</span>
+        <span class="text-xs text-slate-500 whitespace-nowrap"><b class="text-base text-slate-900">${inst.total}</b> alertas</span>
       </div>
-      <div class="h-5 shrink-0 bg-slate-200 rounded-full overflow-hidden" title="${detalhe}">
-        <div class="h-full flex" style="width: ${larguraTotal}%">
-          <div class="h-full flex items-center justify-center text-[11px] font-bold text-white"
-               style="width: ${parteCritica}%; background: ${corCritico}">${numero(inst.criticos)}</div>
-          <div class="h-full flex items-center justify-center text-[11px] font-bold text-slate-800"
-                 style="width: ${parteAtencao}%; background: ${corAtencao}">${numero(inst.atencao)}</div>
+      <div class="h-2 bg-slate-200 rounded-full overflow-hidden">
+        <div class="h-full flex rounded-full overflow-hidden" style="width: ${larguraTotal}%">
+          <div class="h-full" style="width: ${parteCritica}%; background: ${corCritico}"></div>
+          <div class="h-full" style="width: ${parteAtencao}%; background: ${corAtencao}"></div>
         </div>
       </div>
-    </div>`;
+    </a>`;
   }).join('');
 }
 
@@ -539,9 +532,10 @@ function renderizarGraficoComponente(itens) {
 
   document.getElementById('legenda-componente').innerHTML = itens.map(function (item, i) {
     return `
-    <li class="flex items-center justify-between gap-6">
-      <span class="flex items-center gap-2">
-        <span class="inline-block size-3 rounded-full" style="background:${cores[i]}"></span>${escapeHtml(item.nome)}
+    <li class="flex items-center justify-between gap-3">
+      <span class="flex items-center gap-2 min-w-0">
+        <span class="inline-block size-3 shrink-0 rounded-full" style="background:${cores[i]}"></span>
+        <span class="truncate" title="${escapeHtml(item.nome)}">${escapeHtml(item.nome)}</span>
       </span>
       <span class="font-bold">${item.total}</span>
     </li>`;
