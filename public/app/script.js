@@ -1,6 +1,8 @@
-const minutosAtras = (min) => new Date(Date.now() - min * 60 * 1000).toISOString();
+function minutosAtras(min) {
+  return new Date(Date.now() - min * 60 * 1000).toISOString();
+}
 
-const diaRelativo = (diasAtras) => {
+function diaRelativo(diasAtras) {
   const d = new Date();
   d.setDate(d.getDate() - diasAtras);
   return [
@@ -8,19 +10,20 @@ const diaRelativo = (diasAtras) => {
     String(d.getMonth() + 1).padStart(2, '0'),
     String(d.getDate()).padStart(2, '0')
   ].join('-');
-};
+}
 
 const dadosExemplo = {
   totalInstancias: 10,
 
-  alertas: { criticosAtivos: 2, atencaoAtivos: 2, noMes: 112 },
+  alertas: { criticosAtivos: 2, atencaoAtivos: 2, em30Dias: 112 },
 
-  componentes: [
-    { nome: 'CPU', ativos: 2, noMes: 45 },
-    { nome: 'RAM', ativos: 1, noMes: 32 },
-    { nome: 'Upload', ativos: 1, noMes: 18 },
-    { nome: 'Download', ativos: 0, noMes: 17 }
-  ],
+  componenteMaisAlertado: { nome: 'CPU', total: 45, percentual: 40 },
+
+  horarioDePico: { diaSemana: 6, hora: 20, total: 9 },
+
+  variacaoSemanal: { atual: 44, anterior: 35, percentual: 26 },
+
+  cargaEquipe: { chegaram: 44, percentual: 131 },
 
   alertasAtivos: [
     { severidade: 'critico', instanciaUuid: 'uuid-1', instancia: 'pagamento-01', componente: 'CPU', valor: 94, unidade: '%', criadoEm: minutosAtras(12) },
@@ -30,20 +33,22 @@ const dadosExemplo = {
   ],
 
   alertasPorInstancia: [
-    { instancia: 'pagamento-01', total: 6, criticos: 4, atencao: 2 },
-    { instancia: 'notificação-01', total: 4, criticos: 1, atencao: 3 },
-    { instancia: 'autenticação-03', total: 2, criticos: 0, atencao: 2 }
+    { instanciaUuid: 'uuid-1', instancia: 'pagamento-01', total: 6, criticos: 4, atencao: 2 },
+    { instanciaUuid: 'uuid-2', instancia: 'notificação-01', total: 4, criticos: 1, atencao: 3 },
+    { instanciaUuid: 'uuid-3', instancia: 'autenticação-03', total: 2, criticos: 0, atencao: 2 }
   ],
 
   volume7Dias: [
-    { dia: diaRelativo(6), criticos: 5, atencao: 3, resolvidos: 4 },
-    { dia: diaRelativo(5), criticos: 4, atencao: 2, resolvidos: 5 },
-    { dia: diaRelativo(4), criticos: 2, atencao: 1, resolvidos: 3 },
-    { dia: diaRelativo(3), criticos: 4, atencao: 3, resolvidos: 5 },
-    { dia: diaRelativo(2), criticos: 2, atencao: 2, resolvidos: 3 },
-    { dia: diaRelativo(1), criticos: 5, atencao: 3, resolvidos: 4 },
-    { dia: diaRelativo(0), criticos: 1, atencao: 2, resolvidos: 1 }
+    { dia: diaRelativo(6), criticos: 5, atencao: 3 },
+    { dia: diaRelativo(5), criticos: 4, atencao: 2 },
+    { dia: diaRelativo(4), criticos: 2, atencao: 1 },
+    { dia: diaRelativo(3), criticos: 4, atencao: 3 },
+    { dia: diaRelativo(2), criticos: 2, atencao: 2 },
+    { dia: diaRelativo(1), criticos: 5, atencao: 3 },
+    { dia: diaRelativo(0), criticos: 1, atencao: 2 }
   ],
+
+  capacidadeMedia: 4.8,
 
   alertasPorComponente: [
     { nome: 'CPU', total: 23 },
@@ -56,7 +61,7 @@ const dadosExemplo = {
 
 const USAR_DADOS_EXEMPLO = false;
 
-const buscarPainel = async () => {
+async function buscarPainel() {
   if (USAR_DADOS_EXEMPLO) return dadosExemplo;
 
   const token = sessionStorage.getItem('JWT_TOKEN');
@@ -81,7 +86,7 @@ const buscarPainel = async () => {
   }
 
   return await resposta.json();
-};
+}
 
 const iconePorComponente = {
   'CPU': 'ph-cpu',
@@ -95,30 +100,39 @@ const iconePorComponente = {
   'Processos zumbi': 'ph-skull'
 };
 
-const coresRosca = ['#ef4444', '#facc15', '#3b82f6', '#22c55e'];
+const coresRosca = ['#BC4C96', '#F97316', '#3b82f6', '#22c55e'];
 const corOutros = '#94a3b8';
 
 const corCritico = '#f44336';
 const corAtencao = '#ffd54f';
 
-const escapeHtml = (texto) => {
+function escapeHtml(texto) {
   const caixa = document.createElement('div');
   caixa.textContent = texto;
   return caixa.innerHTML.split('"').join('&quot;').split("'").join('&#39;');
-};
+}
 
-const plural = (n, singular, pluralTexto) => (n === 1 ? singular : pluralTexto);
+function plural(n, singular, pluralTexto) {
+  if (n === 1) {
+    return singular;
+  }
+  return pluralTexto;
+}
 
-const renderizarCabecalho = (dados) => {
+function renderizarCabecalho(dados) {
   document.getElementById('total-instancias').innerText =
     `${dados.totalInstancias} ${plural(dados.totalInstancias, 'instância monitorada', 'instâncias monitoradas')}`;
 
   document.getElementById('data-atualizacao').innerText = new Date().toLocaleString('pt-BR', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
   });
-};
+}
 
-const renderizarCardAlertas = ({ criticosAtivos, atencaoAtivos, noMes }) => {
+function renderizarCardAlertas(alertas) {
+  const criticosAtivos = alertas.criticosAtivos;
+  const atencaoAtivos = alertas.atencaoAtivos;
+  const em30Dias = alertas.em30Dias;
+
   const total = criticosAtivos + atencaoAtivos;
   const card = document.getElementById('card-alerta');
   const temAlerta = total > 0;
@@ -127,7 +141,7 @@ const renderizarCardAlertas = ({ criticosAtivos, atencaoAtivos, noMes }) => {
   const rodape = document.getElementById('mes-alerta');
 
   document.getElementById('valor-alerta').innerText = total;
-  rodape.innerText = `${noMes} no mês`;
+  rodape.innerText = `${em30Dias} em 30 dias`;
 
   const classeCritico = temAlerta ? 'text-red-700' : '';
   const classeAtencao = temAlerta ? 'text-amber-600' : '';
@@ -148,33 +162,131 @@ const renderizarCardAlertas = ({ criticosAtivos, atencaoAtivos, noMes }) => {
   rodape.classList.toggle('bg-slate-200', !temAlerta);
   rodape.classList.toggle('text-slate-600', !temAlerta);
   rodape.classList.toggle('border-slate-300', !temAlerta);
-};
+}
 
-const renderizarCardsComponentes = (componentes) => {
-  const area = document.getElementById('cards-componentes');
+function renderizarCardMaisAlertado(componente) {
+  const icone = document.getElementById('icone-mais-alertado');
+  const valor = document.getElementById('valor-mais-alertado');
+  const detalhe = document.getElementById('detalhe-mais-alertado');
+  const barra = document.getElementById('barra-mais-alertado');
 
-  area.innerHTML = componentes.map((c) => {
-    const zerado = c.ativos === 0;
-    const icone = iconePorComponente[c.nome] || 'ph-question';
+  if (!componente) {
+    valor.innerText = '—';
+    detalhe.innerText = 'Sem alertas';
+    barra.style.width = '0%';
+    valor.classList.add('text-slate-400');
+    valor.classList.remove('text-red-700');
+    return;
+  }
 
-    const fundo = zerado ? 'bg-slate-200' : 'bg-blue-50';
-    const visual = `${fundo} border-blue-900 text-blue-900`;
-    const corValor = zerado ? 'text-slate-400' : 'text-red-700';
+  const nomeDoIcone = iconePorComponente[componente.nome] || 'ph-question';
+  icone.className = `ph-bold ${nomeDoIcone} absolute top-3 right-3 text-lg p-2 rounded border border-current`;
 
-    return `
-      <div class="rounded-xl border ${visual} overflow-hidden flex flex-col transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
-        <div class="relative flex-1 flex flex-col items-center justify-center pt-12 pb-3 px-4">
-          <h2 class="absolute top-4 left-5 text-lg font-bold">${escapeHtml(c.nome)}</h2>
-          <i class="ph-bold ${icone} absolute top-3 right-3 text-lg p-2 rounded border border-current"></i>
-          <p class="text-6xl font-medium leading-none ${corValor}">${c.ativos}</p>
-          <p class="text-base mt-3 ${corValor}">${plural(c.ativos, 'alerta ativo', 'alertas ativos')}</p>
-        </div>
-        <p class="text-center text-xl py-2 bg-slate-200 text-slate-600 border-t border-slate-300">${c.noMes} no mês</p>
-      </div>`;
-  }).join('');
-};
+  valor.innerText = componente.nome;
+  detalhe.innerText = `${componente.total} ${plural(componente.total, 'alerta', 'alertas')} • ${componente.percentual}%`;
+  barra.style.width = `${componente.percentual}%`;
+  valor.classList.add('text-red-700');
+  valor.classList.remove('text-slate-400');
+}
 
-const formatarDuracao = (dataIso) => {
+const diasDaSemana = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+function renderizarCardPico(pico) {
+  const valor = document.getElementById('valor-pico');
+  const detalhe = document.getElementById('detalhe-pico');
+
+  if (!pico) {
+    valor.innerText = '—';
+    detalhe.innerText = 'Sem alertas';
+    valor.classList.add('text-slate-400');
+    return;
+  }
+
+  const proximaHora = (pico.hora + 1) % 24;
+  valor.innerText = `${diasDaSemana[pico.diaSemana - 1]} ${pico.hora}h`;
+  detalhe.innerText = `${pico.total} ${plural(pico.total, 'alerta', 'alertas')} • ${pico.hora}h–${proximaHora}h`;
+  valor.classList.remove('text-slate-400');
+}
+
+function renderizarCardVariacao(variacao) {
+  const icone = document.getElementById('icone-variacao');
+  const valor = document.getElementById('valor-variacao');
+  const detalhe = document.getElementById('detalhe-variacao');
+  const anterior = document.getElementById('anterior-variacao');
+
+  detalhe.innerText = `${variacao.atual} ${plural(variacao.atual, 'alerta', 'alertas')}`;
+  anterior.innerText = `semana passada: ${variacao.anterior}`;
+
+  valor.classList.remove('text-slate-400', 'text-red-700', 'text-green-700', 'text-blue-900');
+
+  let nomeDoIcone = 'ph-minus';
+
+  if (variacao.percentual === null) {
+    valor.innerText = '—';
+    valor.classList.add('text-slate-400');
+  } else if (variacao.percentual > 0) {
+    valor.innerText = `↑ ${variacao.percentual}%`;
+    valor.classList.add('text-red-700');
+    nomeDoIcone = 'ph-trend-up';
+  } else if (variacao.percentual < 0) {
+    valor.innerText = `↓ ${Math.abs(variacao.percentual)}%`;
+    valor.classList.add('text-green-700');
+    nomeDoIcone = 'ph-trend-down';
+  } else {
+    valor.innerText = '0%';
+    valor.classList.add('text-blue-900');
+  }
+
+  icone.className = `ph-bold ${nomeDoIcone} absolute top-3 right-3 text-lg p-2 rounded border border-current`;
+}
+
+function renderizarCardCarga(carga) {
+  const card = document.getElementById('card-carga');
+  const valor = document.getElementById('valor-carga');
+  const status = document.getElementById('status-carga');
+  const barra = document.getElementById('barra-carga');
+
+  card.classList.remove('bg-red-50', 'border-red-700', 'text-red-700');
+  card.classList.add('bg-blue-50', 'border-blue-900', 'text-blue-900');
+  valor.classList.remove('text-slate-400', 'text-red-700', 'text-green-700');
+  barra.classList.remove('bg-red-600', 'bg-green-600');
+  status.classList.remove('text-red-700', 'text-green-700', 'font-bold');
+  status.classList.add('text-slate-600');
+
+  if (carga.percentual === null) {
+    valor.innerText = '—';
+    status.innerText = 'Sem dados da equipe';
+    barra.style.width = '0%';
+    valor.classList.add('text-slate-400');
+    return;
+  }
+
+  valor.innerText = `${carga.percentual}%`;
+
+  let largura = (carga.percentual / 150) * 100;
+  if (largura > 100) {
+    largura = 100;
+  }
+  barra.style.width = `${largura}%`;
+
+  if (carga.percentual > 100) {
+    status.innerHTML = '<i class="ph-bold ph-warning"></i> Sobrecarga';
+    status.classList.remove('text-slate-600');
+    status.classList.add('text-red-700', 'font-bold');
+    valor.classList.add('text-red-700');
+    barra.classList.add('bg-red-600');
+    card.classList.remove('bg-blue-50', 'border-blue-900', 'text-blue-900');
+    card.classList.add('bg-red-50', 'border-red-700', 'text-red-700');
+  } else {
+    status.innerHTML = '<i class="ph-bold ph-check-circle"></i> Dentro da capacidade';
+    status.classList.remove('text-slate-600');
+    status.classList.add('text-green-700');
+    valor.classList.add('text-green-700');
+    barra.classList.add('bg-green-600');
+  }
+}
+
+function formatarDuracao(dataIso) {
   const minutos = Math.max(0, Math.floor((Date.now() - new Date(dataIso).getTime()) / 60000));
 
   if (minutos < 60) return `há ${minutos} min`;
@@ -184,9 +296,9 @@ const formatarDuracao = (dataIso) => {
 
   const dias = Math.floor(horas / 24);
   return `há ${dias} ${plural(dias, 'dia', 'dias')}`;
-};
+}
 
-const renderizarTabelaAlertas = (alertas) => {
+function renderizarTabelaAlertas(alertas) {
   const corpo = document.getElementById('tabela-alertas-ativos');
 
   if (alertas.length === 0) {
@@ -194,14 +306,14 @@ const renderizarTabelaAlertas = (alertas) => {
     return;
   }
 
-  corpo.innerHTML = alertas.map((a) => {
+  corpo.innerHTML = alertas.map(function (a) {
     const critico = a.severidade === 'critico';
 
     const pill = critico
       ? `<span class="inline-flex items-center gap-2 text-base font-bold bg-red-50 text-red-700 border border-red-700 rounded-full px-3 py-1"><span class="size-2 rounded-full bg-red-600"></span>Crítico</span>`
       : `<span class="inline-flex items-center gap-2 text-base font-bold bg-amber-50 text-amber-800 border border-amber-500 rounded-full px-3 py-1"><span class="size-2 rounded-full bg-amber-500"></span>Atenção</span>`;
 
-    const link = `../instance-analysis/index.html?uuid=${encodeURIComponent(a.instanciaUuid)}`;
+    const link = `../app/instance-analysis/index.html?uuid=${encodeURIComponent(a.instanciaUuid)}`;
 
     return `
       <tr class="border-b border-slate-200 last:border-0">
@@ -211,43 +323,44 @@ const renderizarTabelaAlertas = (alertas) => {
         <td class="py-2 text-slate-600">${formatarDuracao(a.criadoEm)}</td>
       </tr>`;
   }).join('');
-};
+}
 
-const renderizarAlertasPorInstancia = (instancias) => {
+function renderizarAlertasPorInstancia(instancias) {
   const area = document.getElementById('lista-alertas-instancia');
 
   if (instancias.length === 0) {
-    area.innerHTML = `<p class="text-slate-500">Nenhum alerta neste mês.</p>`;
+    area.innerHTML = `<p class="text-slate-500">Nenhum alerta nos últimos 30 dias.</p>`;
     return;
   }
 
-  const maior = Math.max(...instancias.map((i) => i.total));
+  const totais = instancias.map(function (i) {
+    return i.total;
+  });
+  const maior = Math.max(...totais);
 
-  area.innerHTML = instancias.map((inst) => {
+  area.innerHTML = instancias.map(function (inst) {
     const larguraTotal = (inst.total / maior) * 100;
     const parteCritica = (inst.criticos / inst.total) * 100;
     const parteAtencao = (inst.atencao / inst.total) * 100;
     const detalhe = `${inst.criticos} ${plural(inst.criticos, 'crítico', 'críticos')} • ${inst.atencao} em atenção`;
 
-    const numero = (valor) => (valor > 0 ? valor : '');
+    const link = `../app/instance-analysis/index.html?uuid=${encodeURIComponent(inst.instanciaUuid)}`;
 
     return `
-    <div class="flex flex-col gap-1 lg:flex-1 lg:justify-center lg:min-h-[44px]">
-      <div class="flex justify-between font-medium gap-3 shrink-0">
-        <span class="truncate text-sm" title="${escapeHtml(inst.instancia)}">${escapeHtml(inst.instancia)}</span>
-        <span class="font-bold text-base leading-none">${inst.total}</span>
+    <a href="${link}" class="flex flex-col gap-1.5 hover:text-blue-700" title="${detalhe}">
+      <div class="flex justify-between items-baseline gap-3">
+        <span class="truncate text-sm font-medium">${escapeHtml(inst.instancia)}</span>
+        <span class="text-xs text-slate-500 whitespace-nowrap"><b class="text-base text-slate-900">${inst.total}</b> alertas</span>
       </div>
-      <div class="h-5 shrink-0 bg-slate-200 rounded-full overflow-hidden" title="${detalhe}">
-        <div class="h-full flex" style="width: ${larguraTotal}%">
-          <div class="h-full flex items-center justify-center text-[11px] font-bold text-white"
-               style="width: ${parteCritica}%; background: ${corCritico}">${numero(inst.criticos)}</div>
-          <div class="h-full flex items-center justify-center text-[11px] font-bold text-slate-800"
-                 style="width: ${parteAtencao}%; background: ${corAtencao}">${numero(inst.atencao)}</div>
+      <div class="h-2 bg-slate-200 rounded-full overflow-hidden">
+        <div class="h-full flex rounded-full overflow-hidden" style="width: ${larguraTotal}%">
+          <div class="h-full" style="width: ${parteCritica}%; background: ${corCritico}"></div>
+          <div class="h-full" style="width: ${parteAtencao}%; background: ${corAtencao}"></div>
         </div>
       </div>
-    </div>`;
+    </a>`;
   }).join('');
-};
+}
 
 let graficoVolume;
 let graficoComponente;
@@ -257,8 +370,12 @@ const pluginNumeroNasBarras = {
   afterDatasetsDraw(chart) {
     const { ctx } = chart;
     const barras = chart.data.datasets
-      .map((dataset, i) => ({ dataset, meta: chart.getDatasetMeta(i) }))
-      .filter(({ dataset }) => dataset.type === 'bar');
+      .map(function (dataset, i) {
+        return { dataset: dataset, meta: chart.getDatasetMeta(i) };
+      })
+      .filter(function (item) {
+        return item.dataset.type === 'bar';
+      });
 
     ctx.save();
     ctx.textAlign = 'center';
@@ -267,8 +384,9 @@ const pluginNumeroNasBarras = {
 
     ctx.font = 'bold 18px monospace';
     ctx.textBaseline = 'middle';
-    barras.forEach(({ dataset, meta }, nivel) => {
-      meta.data.forEach((barra, j) => {
+    barras.forEach(function (item, nivel) {
+      const dataset = item.dataset;
+      item.meta.data.forEach(function (barra, j) {
         const valor = dataset.data[j];
         const altura = Math.abs(barra.base - barra.y);
         if (valor > 0 && altura >= 18) {
@@ -286,8 +404,13 @@ const pluginNumeroNasBarras = {
     ctx.fillStyle = '#1e293b';
     const quantosDias = chart.data.labels.length;
     for (let j = 0; j < quantosDias; j++) {
-      const total = barras.reduce((soma, { dataset }) => soma + dataset.data[j], 0);
-      const topo = Math.min(...barras.map(({ meta }) => meta.data[j].y));
+      const total = barras.reduce(function (soma, item) {
+        return soma + item.dataset.data[j];
+      }, 0);
+      const alturas = barras.map(function (item) {
+        return item.meta.data[j].y;
+      });
+      const topo = Math.min(...alturas);
       ctx.strokeStyle = '#f1f5f9';
       ctx.strokeText(total, barras[0].meta.data[j].x, topo - 4);
       ctx.fillText(total, barras[0].meta.data[j].x, topo - 4);
@@ -296,47 +419,58 @@ const pluginNumeroNasBarras = {
   }
 };
 
-const topoDoEixo = (volume) =>
-  Math.max(...volume.map((v) => Math.max(v.criticos + v.atencao, v.resolvidos))) + 1;
+function topoDoEixo(volume, capacidade) {
+  const totais = volume.map(function (v) {
+    return v.criticos + v.atencao;
+  });
+  return Math.max(capacidade, ...totais) + 1;
+}
 
-const rotuloDoDia = (diaIso) => {
+function rotuloDoDia(diaIso) {
   const data = new Date(`${diaIso}T00:00:00`);
   const semana = data.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '').toUpperCase();
   const diaMes = data.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
   return [semana, diaMes];
-};
+}
 
 const corCriticoParcial = '#f2a5a1';
 const corAtencaoParcial = '#f9e49c';
 
-const renderizarGraficoVolume = (volume) => {
+function renderizarGraficoVolume(volume, capacidade) {
   const canvas = document.getElementById('grafico-volume');
   if (!canvas) return;
 
   const indiceHoje = volume.length - 1;
+
+  document.getElementById('legenda-capacidade').innerText = capacidade.toLocaleString('pt-BR');
 
   const ultimoDia = new Date(`${volume[indiceHoje].dia}T00:00:00`);
   document.getElementById('subtitulo-volume').innerText =
     `Ocorrências diárias em ${ultimoDia.toLocaleDateString('pt-BR', { month: 'long' })}`;
 
   const dados = {
-    labels: volume.map((v) => rotuloDoDia(v.dia)),
+    labels: volume.map(function (v) {
+      return rotuloDoDia(v.dia);
+    }),
     datasets: [
       {
-        type: 'bar', label: 'Crítico', data: volume.map((v) => v.criticos),
-        backgroundColor: volume.map((_, i) => (i === indiceHoje ? corCriticoParcial : corCritico)),
+        type: 'bar', label: 'Crítico', data: volume.map(function (v) { return v.criticos; }),
+        backgroundColor: volume.map(function (v, i) {
+          return i === indiceHoje ? corCriticoParcial : corCritico;
+        }),
         borderRadius: 3, barPercentage: 0.55, order: 2
       },
       {
-        type: 'bar', label: 'Atenção', data: volume.map((v) => v.atencao),
-        backgroundColor: volume.map((_, i) => (i === indiceHoje ? corAtencaoParcial : corAtencao)),
+        type: 'bar', label: 'Atenção', data: volume.map(function (v) { return v.atencao; }),
+        backgroundColor: volume.map(function (v, i) {
+          return i === indiceHoje ? corAtencaoParcial : corAtencao;
+        }),
         borderRadius: 3, barPercentage: 0.55, order: 2
       },
       {
-        type: 'line', label: 'Resolvidos por dia', data: volume.map((v) => v.resolvidos),
-        borderColor: '#1e293b', borderWidth: 2,
+        type: 'line', label: 'Capacidade média da equipe', data: volume.map(function () { return capacidade; }),
+        borderColor: '#1e293b', borderWidth: 2, borderDash: [6, 4],
         pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 8,
-        segment: { borderDash: (ctx) => (ctx.p1DataIndex === indiceHoje ? [6, 6] : undefined) },
         order: 1
       }
     ]
@@ -344,7 +478,7 @@ const renderizarGraficoVolume = (volume) => {
 
   if (graficoVolume) {
     graficoVolume.data = dados;
-    graficoVolume.options.scales.y.suggestedMax = topoDoEixo(volume);
+    graficoVolume.options.scales.y.suggestedMax = topoDoEixo(volume, capacidade);
     graficoVolume.update();
     return;
   }
@@ -358,7 +492,7 @@ const renderizarGraficoVolume = (volume) => {
         y: {
           beginAtZero: true,
           stacked: true,
-          suggestedMax: topoDoEixo(volume),
+          suggestedMax: topoDoEixo(volume, capacidade),
           ticks: { precision: 0 },
           grid: { color: '#cbd5e1' }
         },
@@ -367,18 +501,27 @@ const renderizarGraficoVolume = (volume) => {
     },
     plugins: [pluginNumeroNasBarras]
   });
-};
+}
 
-const renderizarGraficoComponente = (itens) => {
+function renderizarGraficoComponente(itens) {
   const canvas = document.getElementById('grafico-componente');
   if (!canvas) return;
 
-  const cores = itens.map((item, i) => (item.nome === 'Outros' ? corOutros : coresRosca[i % coresRosca.length]));
+  const cores = itens.map(function (item, i) {
+    if (item.nome === 'Outros') {
+      return corOutros;
+    }
+    return coresRosca[i % coresRosca.length];
+  });
 
   const dados = {
-    labels: itens.map((i) => i.nome),
+    labels: itens.map(function (i) {
+      return i.nome;
+    }),
     datasets: [{
-      data: itens.map((i) => i.total),
+      data: itens.map(function (i) {
+        return i.total;
+      }),
       backgroundColor: cores,
       borderWidth: 3,
       borderColor: '#f1f5f9',
@@ -387,13 +530,16 @@ const renderizarGraficoComponente = (itens) => {
     }]
   };
 
-  document.getElementById('legenda-componente').innerHTML = itens.map((item, i) => `
-    <li class="flex items-center justify-between gap-6">
-      <span class="flex items-center gap-2">
-        <span class="inline-block size-3 rounded-full" style="background:${cores[i]}"></span>${escapeHtml(item.nome)}
+  document.getElementById('legenda-componente').innerHTML = itens.map(function (item, i) {
+    return `
+    <li class="flex items-center justify-between gap-3">
+      <span class="flex items-center gap-2 min-w-0">
+        <span class="inline-block size-3 shrink-0 rounded-full" style="background:${cores[i]}"></span>
+        <span class="truncate" title="${escapeHtml(item.nome)}">${escapeHtml(item.nome)}</span>
       </span>
       <span class="font-bold">${item.total}</span>
-    </li>`).join('');
+    </li>`;
+  }).join('');
 
   if (graficoComponente) {
     graficoComponente.data = dados;
@@ -410,19 +556,22 @@ const renderizarGraficoComponente = (itens) => {
       plugins: { legend: { display: false } }
     }
   });
-};
+}
 
-const renderizarPainel = (dados) => {
+function renderizarPainel(dados) {
   renderizarCabecalho(dados);
   renderizarCardAlertas(dados.alertas);
-  renderizarCardsComponentes(dados.componentes);
+  renderizarCardMaisAlertado(dados.componenteMaisAlertado);
+  renderizarCardPico(dados.horarioDePico);
+  renderizarCardVariacao(dados.variacaoSemanal);
+  renderizarCardCarga(dados.cargaEquipe);
   renderizarTabelaAlertas(dados.alertasAtivos);
   renderizarAlertasPorInstancia(dados.alertasPorInstancia);
-  renderizarGraficoVolume(dados.volume7Dias);
+  renderizarGraficoVolume(dados.volume7Dias, dados.capacidadeMedia);
   renderizarGraficoComponente(dados.alertasPorComponente);
-};
+}
 
-const carregarPainel = async () => {
+async function carregarPainel() {
   const erro = document.getElementById('erro-painel');
 
   try {
@@ -434,9 +583,9 @@ const carregarPainel = async () => {
     erro.innerText = 'Não foi possível carregar o painel. Tente novamente em instantes.';
     erro.classList.remove('hidden');
   }
-};
+}
 
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', function () {
   carregarPainel();
   setInterval(carregarPainel, 60 * 1000);
 });

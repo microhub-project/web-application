@@ -432,7 +432,10 @@ const getInstances = async () => {
 
     mostrarInstancias();
 
-    if (instancias.length > 0) selecionarInstancia(instancias[0].uuid);
+    const uuidDaUrl = new URLSearchParams(window.location.search).get('uuid');
+    const instanciaDaUrl = instancias.find((i) => i.uuid === uuidDaUrl);
+    if (instanciaDaUrl) selecionarInstancia(instanciaDaUrl.uuid);
+    else if (instancias.length > 0) selecionarInstancia(instancias[0].uuid);
   } catch (e) {
     console.error(e);
     showToast("Algo deu errado ao carregar as instâncias.", "error");
