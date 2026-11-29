@@ -19,7 +19,7 @@ const getTop4Componentes = async (empresa_uuid) => {
       COUNT(CASE WHEN YEAR(a.criado_em) = YEAR(CURDATE())
                   AND MONTH(a.criado_em) = MONTH(CURDATE())
                  THEN a.uuid END) AS no_mes,
-      COUNT(CASE WHEN a.status = 0 THEN a.uuid END) AS ativos
+      COUNT(CASE WHEN a.status IN (1, 2) THEN a.uuid END) AS ativos
     FROM instancia_tem_componente itc
     JOIN instancia i ON i.uuid = itc.instancia_uuid
     JOIN microsservico m ON m.uuid = i.microsservico_uuid
@@ -42,8 +42,8 @@ const getTop4Componentes = async (empresa_uuid) => {
 const getResumoAlertas = async (empresa_uuid) => {
   const query = `
     SELECT
-      COUNT(CASE WHEN a.status = 0 AND a.prioridade = 2 THEN a.uuid END) AS criticos_ativos,
-      COUNT(CASE WHEN a.status = 0 AND a.prioridade = 1 THEN a.uuid END) AS atencao_ativos,
+      COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 2 THEN a.uuid END) AS criticos_ativos,
+      COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 1 THEN a.uuid END) AS atencao_ativos,
       COUNT(CASE WHEN YEAR(a.criado_em) = YEAR(CURDATE())
                   AND MONTH(a.criado_em) = MONTH(CURDATE())
                  THEN a.uuid END) AS no_mes
@@ -74,7 +74,7 @@ const getAlertasAtivos = async (empresa_uuid) => {
     JOIN componente c ON c.uuid = a.instancia_tem_componente_componente_uuid
     WHERE m.empresa_uuid = UUID_TO_BIN(?)
       AND i.deletado_em IS NULL
-      AND a.status = 0
+      AND a.status IN (1, 2)
       AND a.prioridade IN (1, 2)
     ORDER BY a.prioridade DESC, a.criado_em ASC
     LIMIT 20;`;
@@ -90,7 +90,7 @@ const getAlertasPorInstancia = async (empresa_uuid) => {
       COUNT(a.uuid) AS no_mes,
       COUNT(CASE WHEN a.prioridade = 2 THEN a.uuid END) AS criticos,
       COUNT(CASE WHEN a.prioridade = 1 THEN a.uuid END) AS atencao,
-      COUNT(CASE WHEN a.status = 0 THEN a.uuid END) AS ativos
+      COUNT(CASE WHEN a.status IN (1, 2) THEN a.uuid END) AS ativos
     FROM alerta a
     JOIN instancia i ON i.uuid = a.instancia_tem_componente_instancia_uuid
     JOIN microsservico m ON m.uuid = i.microsservico_uuid
@@ -132,7 +132,7 @@ const getVolume7Dias = async (empresa_uuid) => {
     resolvidos AS (
       SELECT DATE(data_hora_resolvido) AS dia, COUNT(uuid) AS total
       FROM alertas_da_empresa
-      WHERE status = 1 AND data_hora_resolvido IS NOT NULL
+      WHERE status = 3 AND data_hora_resolvido IS NOT NULL
       GROUP BY DATE(data_hora_resolvido)
     )
     SELECT
