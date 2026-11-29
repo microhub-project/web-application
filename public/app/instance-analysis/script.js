@@ -860,9 +860,12 @@ const updateAlertStatus = async (botao) => {
 };
 
 const alertaPertenceAInstancia = (alerta, instance_uuid) => {
-  if (alerta.instancia_uuid) return alerta.instancia_uuid === instance_uuid;
+  if (alerta.instancia_uuid) {
+    return alerta.instancia_uuid === instance_uuid;
+  }
 
   const instancia = instancias.find((i) => i.uuid === instance_uuid);
+
   return Boolean(instancia) && alerta.instancia === instancia.nome;
 };
 
@@ -875,12 +878,24 @@ const unidadeDoAlerta = (alerta) => {
 
 const statusDaInstancia = (instance_uuid) => {
   const prioridade = alertas
-    .filter((a) => alertaPertenceAInstancia(a, instance_uuid) && Number(a.status) !== 0)
-    .reduce((max, a) => Math.max(max, a.prioridade), 0);
+    .filter((a) =>
+      alertaPertenceAInstancia(a, instance_uuid) &&
+      [1, 2].includes(Number(a.status))
+    )
+    .reduce(
+      (max, a) => Math.max(max, Number(a.prioridade) || 0),
+      0
+    );
 
-  if (prioridade >= 2) return { texto: 'Crítico', borda: 'border-red-500 bg-red-50 text-red-700', ponto: 'bg-red-600' };
-  if (prioridade >= 1) return { texto: 'Atenção', borda: 'border-amber-500 bg-amber-50 text-amber-700', ponto: 'bg-amber-500' };
-  return { texto: 'Normal', borda: 'border-emerald-500 bg-emerald-50 text-emerald-700', ponto: 'bg-emerald-600' };
+  if (prioridade === 2) {
+    return {texto: 'Crítico',borda: 'border-red-500 bg-red-50 text-red-700',ponto: 'bg-red-600'};
+  }
+
+  if (prioridade === 1) {
+    return {texto: 'Atenção',borda: 'border-amber-500 bg-amber-50 text-amber-700',ponto: 'bg-amber-500'};
+  }
+
+  return {texto: 'Normal',borda: 'border-emerald-500 bg-emerald-50 text-emerald-700',ponto: 'bg-emerald-600'};
 };
 
 const mostrarInstancias = () => {
@@ -978,7 +993,14 @@ const selecionarInstancia = async (instance_uuid) => {
 
 const mostrarAlertas = () => {
   const lista = document.getElementById('listaDeAlertas');
-  const doAlertas = instanciaSelecionada ? alertas.filter((a) => alertaPertenceAInstancia(a, instanciaSelecionada.uuid)) : [];
+  const doAlertas = instanciaSelecionada
+  ? alertas
+      .filter((a) => alertaPertenceAInstancia(a, instanciaSelecionada.uuid))
+      .sort((a, b) => {
+        return new Date(b.criado_em).getTime() -
+               new Date(a.criado_em).getTime();
+      })
+  : [];
 
   if (doAlertas.length === 0) {
     lista.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-slate-500">Nenhum alerta registrado para esta instância</td></tr>';
@@ -986,15 +1008,14 @@ const mostrarAlertas = () => {
   }
 
   const severidades = {
-    3: { texto: 'Crítico', classe: 'border-red-500 bg-red-50 text-red-700', ponto: 'bg-red-600' },
-    2: { texto: 'Atenção', classe: 'border-amber-500 bg-amber-50 text-amber-700', ponto: 'bg-amber-500' },
-    1: { texto: 'Baixa', classe: 'border-slate-400 bg-slate-100 text-slate-700', ponto: 'bg-slate-500' }
-  };
+  2: {texto: 'Crítico',classe: 'border-red-500 bg-red-50 text-red-700',ponto: 'bg-red-600'},
+  1: {texto: 'Atenção',classe: 'border-amber-500 bg-amber-50 text-amber-700',ponto: 'bg-amber-500'}
+};
 
   lista.innerHTML = doAlertas.map((a) => {
     const sev = severidades[a.prioridade] || severidades[1];
     const statusAlerta = Number(a.status);
-    const ativo = statusAlerta !== 0;
+    const ativo = [1, 2].includes(statusAlerta);
     const valor = a.valor_detectado === null ? null : Number(a.valor_detectado);
     const max = a.limite_maximo === null ? null : Number(a.limite_maximo);
     const min = a.limite_minimo === null ? null : Number(a.limite_minimo);
@@ -1006,13 +1027,25 @@ const mostrarAlertas = () => {
     else if (max !== null) limite = `Máx. ${formatarValor(max, unidadeDoAlerta(a))}`;
     else if (min !== null) limite = `Mín. ${formatarValor(min, unidadeDoAlerta(a))}`;
 
-    const botao = statusAlerta === 2
-      ? `<button type="button" data-alerta="${escapeHtml(a.uuid)}" data-acao="assumir" title="Clique para assumir o alerta"
-            class="inline-flex rounded-full border border-red-500 bg-red-100 text-red-700 px-2 py-0.5 cursor-pointer disabled:opacity-50">Pendente</button>`
-      : statusAlerta === 1
-        ? `<button type="button" data-alerta="${escapeHtml(a.uuid)}" data-acao="concluir" title="Clique para concluir o alerta"
-            class="inline-flex rounded-full border border-amber-500 bg-amber-100 text-amber-700 px-2 py-0.5 cursor-pointer disabled:opacity-50">Em trabalho</button>`
-        : `<span class="inline-flex rounded-full border border-emerald-500 bg-emerald-100 text-emerald-800 px-2 py-0.5">Resolvido</span>`;
+    const botao = statusAlerta === 1
+  ? `<button type="button"
+        data-alerta="${escapeHtml(a.uuid)}"
+        data-acao="assumir"
+        title="Clique para assumir o alerta"
+        class="inline-flex rounded-full border border-red-500 bg-red-100 text-red-700 px-2 py-0.5 cursor-pointer disabled:opacity-50">
+        Pendente
+      </button>`
+  : statusAlerta === 2
+    ? `<button type="button"
+          data-alerta="${escapeHtml(a.uuid)}"
+          data-acao="concluir"
+          title="Clique para concluir o alerta"
+          class="inline-flex rounded-full border border-amber-500 bg-amber-100 text-amber-700 px-2 py-0.5 cursor-pointer disabled:opacity-50">
+          Em trabalho
+        </button>`
+    : `<span class="inline-flex rounded-full border border-emerald-500 bg-emerald-100 text-emerald-800 px-2 py-0.5">
+        Resolvido
+      </span>`;
 
     return `
       <tr>
