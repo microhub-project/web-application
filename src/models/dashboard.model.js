@@ -42,7 +42,11 @@ async function getResumoAlertas(empresa_uuid) {
     SELECT
       COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 2 THEN a.uuid END) AS criticos_ativos,
       COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 1 THEN a.uuid END) AS atencao_ativos,
-      COUNT(CASE WHEN a.criado_em >= NOW() - INTERVAL 30 DAY THEN a.uuid END) AS em_30_dias
+      COUNT(CASE WHEN a.criado_em >= NOW() - INTERVAL 30 DAY THEN a.uuid END) AS em_30_dias,
+      COUNT(CASE WHEN a.criado_em >= NOW() - INTERVAL 7 DAY THEN a.uuid END) AS ultimos_7_dias,
+      COUNT(CASE WHEN a.criado_em >= NOW() - INTERVAL 14 DAY
+                  AND a.criado_em < NOW() - INTERVAL 7 DAY
+                 THEN a.uuid END) AS semana_anterior
     FROM alerta a
     JOIN instancia i ON i.uuid = a.instancia_tem_componente_instancia_uuid
     JOIN microsservico m ON m.uuid = i.microsservico_uuid

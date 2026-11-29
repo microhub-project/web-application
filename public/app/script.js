@@ -21,6 +21,8 @@ const dadosExemplo = {
 
   horarioDePico: { diaSemana: 6, hora: 20, total: 9 },
 
+  variacaoSemanal: { atual: 44, anterior: 35, percentual: 26 },
+
   alertasAtivos: [
     { severidade: 'critico', instanciaUuid: 'uuid-1', instancia: 'pagamento-01', componente: 'CPU', valor: 94, unidade: '%', criadoEm: minutosAtras(12) },
     { severidade: 'atencao', instanciaUuid: 'uuid-2', instancia: 'notificação-01', componente: 'RAM', valor: 88, unidade: '%', criadoEm: minutosAtras(24) },
@@ -200,6 +202,38 @@ function renderizarCardPico(pico) {
   valor.innerText = `${diasDaSemana[pico.diaSemana - 1]} ${pico.hora}h`;
   detalhe.innerText = `${pico.total} ${plural(pico.total, 'alerta', 'alertas')} • ${pico.hora}h–${proximaHora}h`;
   valor.classList.remove('text-slate-400');
+}
+
+function renderizarCardVariacao(variacao) {
+  const icone = document.getElementById('icone-variacao');
+  const valor = document.getElementById('valor-variacao');
+  const detalhe = document.getElementById('detalhe-variacao');
+  const anterior = document.getElementById('anterior-variacao');
+
+  detalhe.innerText = `${variacao.atual} ${plural(variacao.atual, 'alerta', 'alertas')}`;
+  anterior.innerText = `semana passada: ${variacao.anterior}`;
+
+  valor.classList.remove('text-slate-400', 'text-red-700', 'text-green-700', 'text-blue-900');
+
+  let nomeDoIcone = 'ph-minus';
+
+  if (variacao.percentual === null) {
+    valor.innerText = '—';
+    valor.classList.add('text-slate-400');
+  } else if (variacao.percentual > 0) {
+    valor.innerText = `↑ ${variacao.percentual}%`;
+    valor.classList.add('text-red-700');
+    nomeDoIcone = 'ph-trend-up';
+  } else if (variacao.percentual < 0) {
+    valor.innerText = `↓ ${Math.abs(variacao.percentual)}%`;
+    valor.classList.add('text-green-700');
+    nomeDoIcone = 'ph-trend-down';
+  } else {
+    valor.innerText = '0%';
+    valor.classList.add('text-blue-900');
+  }
+
+  icone.className = `ph-bold ${nomeDoIcone} absolute top-3 right-3 text-lg p-2 rounded border border-current`;
 }
 
 function formatarDuracao(dataIso) {
@@ -488,6 +522,7 @@ function renderizarPainel(dados) {
   renderizarCardAlertas(dados.alertas);
   renderizarCardMaisAlertado(dados.componenteMaisAlertado);
   renderizarCardPico(dados.horarioDePico);
+  renderizarCardVariacao(dados.variacaoSemanal);
   renderizarTabelaAlertas(dados.alertasAtivos);
   renderizarAlertasPorInstancia(dados.alertasPorInstancia);
   renderizarGraficoVolume(dados.volume7Dias);

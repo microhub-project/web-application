@@ -52,6 +52,13 @@ async function carregar(req, res) {
       };
     }
 
+    const ultimos7Dias = Number(resumo.ultimos_7_dias);
+    const semanaAnterior = Number(resumo.semana_anterior);
+    let percentualVariacao = null;
+    if (semanaAnterior > 0) {
+      percentualVariacao = Math.round(((ultimos7Dias - semanaAnterior) / semanaAnterior) * 100);
+    }
+
     return res.status(200).json({
       totalInstancias: Number(totalInstancias),
 
@@ -64,6 +71,12 @@ async function carregar(req, res) {
       componenteMaisAlertado: componenteMaisAlertado,
 
       horarioDePico: horarioDePico,
+
+      variacaoSemanal: {
+        atual: ultimos7Dias,
+        anterior: semanaAnterior,
+        percentual: percentualVariacao
+      },
 
       alertasAtivos: ativos.map(function (a) {
         return {
