@@ -36,7 +36,7 @@ const renderGraph = async (current_cpus, current_ram) => {
     try {
         if (!current_components) throw new Error("Infraestrutura atual vazia")
 
-        const analysis = await fetch("http://localhost:8000/infra-analysis-year/", {
+        const analysis = await fetch("http://98.85.142.107:8000/infra-analysis-year/", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body)
@@ -272,7 +272,7 @@ const generateSummary = async (month, infra_multiplier) => {
     const containerH = document.getElementById("summary-horizontal")
 
     try {
-        const summary = await fetch("http://localhost:8000/predict-infra/", {
+        const summary = await fetch("http://98.85.142.107:8000/predict-infra/", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
