@@ -12,7 +12,7 @@ const s3 = new S3Client({
     region: process.env.AWS_REGION || "us-east-1"
 });
 
-const bucket = process.env.S3_BUCKET;
+const bucket = process.env.S3_BUCKET || process.env.AWS_BUCKET;
 const prefix = process.env.S3_HISTORICAL_PREFIX || "03-client-gold";
 
 const PONTOS_PADRAO = 13;
@@ -71,7 +71,7 @@ const lerJsonLocal = async () => {
 
 const lerJsonS3 = async (empresaUUID) => {
     if (!bucket) {
-        throw new Error("A variável S3_BUCKET não foi configurada.");
+        throw new Error("Configure S3_BUCKET ou AWS_BUCKET no .env.dev.");
     }
 
     const resultadoEmpresa =
