@@ -103,9 +103,9 @@ function preencherFiltros(alertas) {
             { valor: "1", texto: "Atenção" }
         ]);
         preencherSelect("filtro-status", [
-            { valor: "1", texto: "Pendente" },
-            { valor: "2", texto: "Em trabalho" },
-            { valor: "3", texto: "Resolvido" }
+            { valor: "2", texto: "Pendente" },
+            { valor: "1", texto: "Em trabalho" },
+            { valor: "0", texto: "Resolvido" }
         ]);
         filtrosEstaticosPreenchidos = true;
     }
@@ -200,7 +200,6 @@ async function getAlerts() {
         atualizarKpis(body.data.resumo);
         preencherFiltros(alertas);
         renderAlerts(alertas);
-        getRanking();
     } catch (erro) {
         console.error(erro);
         mostrarAviso("Erro ao carregar os alertas.", "error");
@@ -284,148 +283,6 @@ async function concluirAlerta(alertUuid, botao) {
     }
 }
 
-let graficoRanking = null;
-
-const corCritico = "#f44336";
-const corAtencao = "#ffd54f";
-
-const pluginNumeroNasBarras = {
-    id: "numeroNasBarras",
-    afterDatasetsDraw(chart) {
-        const ctx = chart.ctx;
-        const datasets = chart.data.datasets;
-
-        ctx.save();
-        ctx.font = "bold 12px monospace";
-        ctx.textBaseline = "middle";
-
-        for (let d = 0; d < datasets.length; d++) {
-            const barras = chart.getDatasetMeta(d).data;
-            ctx.textAlign = "center";
-            ctx.fillStyle = d === 0 ? "#ffffff" : "#1e293b";
-
-            for (let i = 0; i < barras.length; i++) {
-                const valor = datasets[d].data[i];
-                const largura = Math.abs(barras[i].x - barras[i].base);
-                if (valor > 0 && largura >= 18) {
-                    ctx.fillText(valor, (barras[i].x + barras[i].base) / 2, barras[i].y);
-                }
-            }
-        }
-
-        ctx.font = "bold 14px monospace";
-        ctx.fillStyle = "#1e293b";
-        ctx.textAlign = "left";
-
-        for (let i = 0; i < chart.data.labels.length; i++) {
-            let fimDaBarra = 0;
-            let total = 0;
-            for (let d = 0; d < datasets.length; d++) {
-                const barra = chart.getDatasetMeta(d).data[i];
-                fimDaBarra = Math.max(fimDaBarra, barra.x);
-                total += datasets[d].data[i];
-            }
-            ctx.fillText(total, fimDaBarra + 6, chart.getDatasetMeta(0).data[i].y);
-        }
-        ctx.restore();
-    }
-};
-
-function renderRanking(ranking) {
-    const canvas = document.getElementById("ranking-grafico");
-    const vazio = document.getElementById("ranking-vazio");
-
-    if (canvas === null || vazio === null || typeof Chart === "undefined") {
-        return;
-    }
-
-    const nomes = [];
-    const criticos = [];
-    const atencao = [];
-
-    for (let i = 0; i < ranking.length; i++) {
-        nomes.push(ranking[i].instancia);
-        criticos.push(Number(ranking[i].criticos));
-        atencao.push(Number(ranking[i].atencao));
-    }
-
-    if (ranking.length === 0) {
-        vazio.style.display = "flex";
-    } else {
-        vazio.style.display = "none";
-    }
-
-    if (graficoRanking === null) {
-        graficoRanking = new Chart(canvas, {
-            type: "bar",
-            data: {
-                labels: nomes,
-                datasets: [
-                    { label: "Crítico", data: criticos, backgroundColor: corCritico, barPercentage: 0.6 },
-                    { label: "Atenção", data: atencao, backgroundColor: corAtencao, barPercentage: 0.6 }
-                ]
-            },
-            options: {
-                indexAxis: "y",
-                maintainAspectRatio: false,
-                layout: { padding: { right: 24 } },
-                plugins: { legend: { display: false } },
-                scales: {
-                    x: { display: false, stacked: true, beginAtZero: true },
-                    y: {
-                        stacked: true,
-                        grid: { display: false },
-                        border: { display: false },
-                        ticks: {
-                            callback: function (valor) {
-                                const nome = this.getLabelForValue(valor);
-                                if (nome.length > 16) {
-                                    return nome.slice(0, 15) + "…";
-                                }
-                                return nome;
-                            }
-                        }
-                    }
-                }
-            },
-            plugins: [pluginNumeroNasBarras]
-        });
-    } else {
-        graficoRanking.data.labels = nomes;
-        graficoRanking.data.datasets[0].data = criticos;
-        graficoRanking.data.datasets[1].data = atencao;
-        graficoRanking.update();
-    }
-}
-
-async function getRanking() {
-    const token = sessionStorage.getItem("JWT_TOKEN");
-    if (!token) {
-        return;
-    }
-
-    try {
-        const res = await fetch(API_BASE + "/alerts/ranking", {
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + token
-            }
-        });
-
-        const body = await res.json();
-
-        if (!res.ok) {
-            mostrarAviso(body.message || "Erro ao buscar o ranking", "warning");
-            return;
-        }
-
-        renderRanking(body.data);
-    } catch (erro) {
-        console.error(erro);
-        mostrarAviso("Erro ao carregar o ranking.", "error");
-    }
-}
-
 function criarBadgeSeveridade(prioridade) {
     const valor = Number(prioridade);
     if (valor === 2) {
@@ -439,10 +296,10 @@ function criarBadgeSeveridade(prioridade) {
 
 function criarBadgeStatus(status) {
     const valor = Number(status);
-    if (valor === 3) {
+    if (valor === 0) {
         return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-green-100 text-green-800 border border-green-800 rounded-xl font-medium">Resolvido</span>`;
     }
-    if (valor === 2) {
+    if (valor === 1) {
         return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-amber-100 text-amber-600 border border-amber-500 rounded-xl font-medium">Em trabalho</span>`;
     }
     return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-pink-100 text-red-700 border border-red-700 rounded-xl font-medium">Pendente</span>`;
@@ -462,7 +319,7 @@ function criarSelectUsuarios(alertUuid, classes) {
 
 function pegarNomeResponsavel(alerta) {
     if (!alerta.resolvido_por) {
-        if (Number(alerta.status) === 3) {
+        if (Number(alerta.status) === 0) {
             return "Resolvido pelo sistema";
         }
         return "—";
@@ -505,14 +362,14 @@ function renderAlerts(alertas) {
     for (let i = 0; i < alertas.length; i++) {
         const alerta = alertas[i];
         const status = Number(alerta.status);
-        const resolvido = status === 3;
+        const resolvido = status === 0;
 
         const criadoEm = formatarDataHora(alerta.criado_em);
         let resolvidoEm = "—";
         if (resolvido) {
             resolvidoEm = formatarDataHora(alerta.data_hora_resolvido);
         }
-        if (status === 2) {
+        if (status === 1) {
             resolvidoEm = `<button onclick="concluirAlerta('${escapeHtml(alerta.uuid)}', this)" class="bg-green-100 text-green-800 border border-green-800 rounded-lg px-3 py-1 text-xs font-medium cursor-pointer hover:bg-green-200">Concluir</button>`;
         }
         const instancia = escapeHtml(alerta.instancia || "—");
@@ -525,7 +382,7 @@ function renderAlerts(alertas) {
 
         let responsavelCard;
         let responsavelLinha;
-        if (status !== 1) {
+        if (status !== 2) {
             const nome = escapeHtml(pegarNomeResponsavel(alerta));
             responsavelCard = `<span>${nome}</span>`;
             responsavelLinha = `<div class="col-span-1 text-center leading-tight">${nome}</div>`;

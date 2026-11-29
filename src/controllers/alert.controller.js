@@ -163,10 +163,9 @@ async function ranking(req, res) {
         return res.status(200).json({
             data: resultado.map(function (item) {
                 return {
-                    instancia: item.instancia,
-                    total: Number(item.total),
-                    criticos: Number(item.criticos),
-                    atencao: Number(item.atencao)
+                    uuid: item.uuid,
+                    nome: item.nome,
+                    total: Number(item.total)
                 };
             })
         });
