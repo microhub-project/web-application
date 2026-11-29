@@ -1,10 +1,22 @@
 import database from "../database/config.js";
 
+const MARGEM = 0.10;
+
+const SEVERIDADE = `
+  CASE
+    WHEN (itc.limite_maximo IS NOT NULL AND a.valor_detectado >= itc.limite_maximo)
+      OR (itc.limite_minimo IS NOT NULL AND a.valor_detectado <= itc.limite_minimo) THEN 3
+    WHEN (itc.limite_maximo IS NOT NULL AND a.valor_detectado >= itc.limite_maximo * (1 - ${MARGEM}))
+      OR (itc.limite_minimo IS NOT NULL AND a.valor_detectado <= itc.limite_minimo * (1 + ${MARGEM})) THEN 2
+    ELSE NULL
+  END
+`;
+
 const getAll = async (empresa_uuid, filters = {}) => {
   let query = `
     SELECT
       BIN_TO_UUID(a.uuid) AS uuid,
-      a.prioridade,
+      ${SEVERIDADE} AS prioridade,
       a.descricao,
       a.valor_detectado,
       a.status,
@@ -30,7 +42,6 @@ const getAll = async (empresa_uuid, filters = {}) => {
 
   const params = [empresa_uuid];
 
-  // cada filtro só entra na query se a pessoa escolheu alguma coisa
   if (filters.data) {
     query += " AND DATE(a.criado_em) = ?";
     params.push(filters.data);
@@ -47,7 +58,7 @@ const getAll = async (empresa_uuid, filters = {}) => {
   }
 
   if (filters.severidade && filters.severidade !== "Todos") {
-    query += " AND a.prioridade = ?";
+    query += " AND " + SEVERIDADE + " = ?";
     params.push(filters.severidade);
   }
 
@@ -65,7 +76,6 @@ const getAll = async (empresa_uuid, filters = {}) => {
 
   const alerts = await database.execute(query, params);
 
-  // usuários da empresa, para o select "Resolvido por"
   const usuarios = await database.execute(
     `SELECT BIN_TO_UUID(uuid) AS uuid, nome
      FROM usuario
@@ -80,20 +90,15 @@ const getAll = async (empresa_uuid, filters = {}) => {
   };
 };
 
-// Marca o alerta como resolvido pelo usuário escolhido.
-// - o IN (...) garante que o alerta é de uma instância da empresa
-// - empresa_uuid é gravado junto com responsavel porque a chave estrangeira usa os dois
-// - status <> 0 impede resolver um alerta que já está resolvido
-const alterResolvidoPor = async (resolvido_por, empresa_uuid, uuid) => {
+const alterResponsavel = async (responsavel, empresa_uuid, uuid) => {
   const query = `
     UPDATE alerta
     SET
-      status = 0,
+      status = 1,
       responsavel = UUID_TO_BIN(?),
-      empresa_uuid = UUID_TO_BIN(?),
-      data_hora_resolvido = CURRENT_TIMESTAMP()
+      empresa_uuid = UUID_TO_BIN(?)
     WHERE uuid = UUID_TO_BIN(?)
-      AND status <> 0
+      AND status = 2
       AND instancia_tem_componente_instancia_uuid IN (
         SELECT i.uuid
         FROM instancia i
@@ -101,11 +106,58 @@ const alterResolvidoPor = async (resolvido_por, empresa_uuid, uuid) => {
         WHERE m.empresa_uuid = UUID_TO_BIN(?)
       );
   `;
-  const result = await database.execute(query, [resolvido_por, empresa_uuid, uuid, empresa_uuid]);
+  const result = await database.execute(query, [responsavel, empresa_uuid, uuid, empresa_uuid]);
   return result;
+};
+
+const concluirAlerta = async (empresa_uuid, uuid) => {
+  const query = `
+    UPDATE alerta
+    SET
+      status = 0,
+      data_hora_resolvido = CURRENT_TIMESTAMP()
+    WHERE uuid = UUID_TO_BIN(?)
+      AND status = 1
+      AND instancia_tem_componente_instancia_uuid IN (
+        SELECT i.uuid
+        FROM instancia i
+        JOIN microsservico m ON i.microsservico_uuid = m.uuid
+        WHERE m.empresa_uuid = UUID_TO_BIN(?)
+      );
+  `;
+  const result = await database.execute(query, [uuid, empresa_uuid]);
+  return result;
+};
+
+const getRanking = async (empresa_uuid) => {
+  const query = `
+    SELECT
+      i.nome AS instancia,
+      COUNT(*) AS total,
+      SUM(CASE WHEN ${SEVERIDADE} = 3 THEN 1 ELSE 0 END) AS criticos,
+      SUM(CASE WHEN ${SEVERIDADE} = 2 THEN 1 ELSE 0 END) AS atencao
+    FROM alerta a
+    JOIN instancia_tem_componente itc
+      ON a.instancia_tem_componente_componente_uuid = itc.componente_uuid
+     AND a.instancia_tem_componente_instancia_uuid = itc.instancia_uuid
+    JOIN instancia i
+      ON itc.instancia_uuid = i.uuid
+    JOIN microsservico m
+      ON i.microsservico_uuid = m.uuid
+    WHERE m.empresa_uuid = UUID_TO_BIN(?)
+      AND a.criado_em >= DATE_SUB(NOW(), INTERVAL 31 DAY)
+      AND ${SEVERIDADE} IS NOT NULL
+    GROUP BY i.uuid, i.nome
+    ORDER BY total DESC, i.nome ASC
+    LIMIT 3;
+  `;
+  const ranking = await database.execute(query, [empresa_uuid]);
+  return ranking;
 };
 
 export default {
   getAll,
-  alterResolvidoPor
+  alterResponsavel,
+  concluirAlerta,
+  getRanking
 };

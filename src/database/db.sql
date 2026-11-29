@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS `microhub`.`alerta` (
   `prioridade` TINYINT NOT NULL,
   `descricao` TEXT NULL DEFAULT NULL,
   `valor_detectado` DECIMAL(10,2) NULL DEFAULT NULL,
-  `status` TINYINT(1) NOT NULL,
+  `status` TINYINT NOT NULL, -- alterado para 3 tipos de status
   `criado_em` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `data_hora_resolvido` DATETIME NULL DEFAULT NULL,
   `responsavel` BINARY(16) NULL,

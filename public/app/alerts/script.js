@@ -1,6 +1,5 @@
 const API_BASE = window.location.port === "3333" ? "" : "http://localhost:3333";
 
-// usuários que vêm da API (usados nos selects de "Resolvido por")
 let listaUsuarios = [];
 let filtrosPreenchidos = false;
 
@@ -10,7 +9,6 @@ function mostrarAviso(mensagem, tipo) {
     }
 }
 
-// converte a data do banco para o horário de São Paulo
 function formatarDataHora(valor) {
     if (!valor) {
         return "—";
@@ -19,13 +17,11 @@ function formatarDataHora(valor) {
     return data.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
 
-// devolve só o dia (dd/mm/aaaa), usado para saber se foi resolvido hoje
 function pegarDia(valor) {
     const data = new Date(valor);
     return data.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
 
-// o usuário digita dd/mm/aa e o banco espera aaaa-mm-dd
 function converterData(texto) {
     const partes = texto.split("/");
     if (partes.length !== 3) {
@@ -58,8 +54,6 @@ function atualizarDataHora() {
     });
 }
 
-// ---------- filtros ----------
-
 function obterFiltros() {
     const filtros = {};
 
@@ -80,7 +74,6 @@ function obterFiltros() {
     return filtros;
 }
 
-// recebe o id do select e uma lista de { valor, texto }
 function preencherSelect(id, opcoes) {
     const select = document.getElementById(id);
     const valorAtual = select.value;
@@ -90,7 +83,6 @@ function preencherSelect(id, opcoes) {
         select.innerHTML += `<option value="${opcoes[i].valor}">${opcoes[i].texto}</option>`;
     }
 
-    // mantém o que a pessoa tinha escolhido
     select.value = valorAtual;
     if (select.value === "") {
         select.value = "Todos";
@@ -98,7 +90,6 @@ function preencherSelect(id, opcoes) {
 }
 
 function preencherFiltros(alertas) {
-    // instância, componente, severidade e status só precisam ser preenchidos uma vez
     if (filtrosPreenchidos === false && alertas.length > 0) {
         const instancias = [];
         const componentes = [];
@@ -128,26 +119,23 @@ function preencherFiltros(alertas) {
         preencherSelect("filtro-componente", opcoesComponente);
         preencherSelect("filtro-severidade", [
             { valor: "3", texto: "Crítico" },
-            { valor: "2", texto: "Atenção" },
-            { valor: "1", texto: "Baixo" }
+            { valor: "2", texto: "Atenção" }
         ]);
         preencherSelect("filtro-status", [
-            { valor: "1", texto: "Ativo" },
+            { valor: "2", texto: "Pendente"},
+            { valor: "1", texto: "Em trabalho" },
             { valor: "0", texto: "Resolvido" }
         ]);
 
         filtrosPreenchidos = true;
     }
 
-    // o filtro "Resolvido por" usa a lista de usuários
     const opcoesUsuario = [];
     for (let i = 0; i < listaUsuarios.length; i++) {
         opcoesUsuario.push({ valor: listaUsuarios[i].uuid, texto: listaUsuarios[i].nome });
     }
     preencherSelect("filtro-resolvido-por", opcoesUsuario);
 }
-
-// ---------- cards do topo ----------
 
 function atualizarKpis(alertas) {
     const hoje = pegarDia(new Date());
@@ -161,7 +149,6 @@ function atualizarKpis(alertas) {
         const alerta = alertas[i];
 
         if (alerta.status === 0) {
-            // resolvido: conta se foi resolvido hoje
             if (alerta.data_hora_resolvido && pegarDia(alerta.data_hora_resolvido) === hoje) {
                 resolvidosHoje++;
             }
@@ -177,8 +164,6 @@ function atualizarKpis(alertas) {
     document.getElementById("valor-atencao").textContent = atencao;
     document.getElementById("valor-resolvidos").textContent = resolvidosHoje;
 }
-
-// ---------- chamadas na API ----------
 
 async function getAlerts() {
     const token = sessionStorage.getItem("JWT_TOKEN");
@@ -220,13 +205,13 @@ async function getAlerts() {
         atualizarKpis(alertas);
         preencherFiltros(alertas);
         renderAlerts(alertas);
+        getRanking();
     } catch (erro) {
         console.error(erro);
         mostrarAviso("Erro ao carregar os alertas.", "error");
     }
 }
 
-// chamada pelo onchange do select de "Resolvido por"
 async function resolverAlerta(alertUuid, select) {
     const usuarioUuid = select.value;
     if (usuarioUuid === "") {
@@ -267,7 +252,184 @@ async function resolverAlerta(alertUuid, select) {
     }
 }
 
-// ---------- montar a tela ----------
+async function concluirAlerta(alertUuid, botao) {
+    if (!confirm("Deseja concluir este alerta?")) {
+        return;
+    }
+
+    const token = sessionStorage.getItem("JWT_TOKEN");
+    botao.disabled = true;
+
+    try {
+        const res = await fetch(API_BASE + "/alerts/concluir", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            },
+            body: JSON.stringify({
+                uuid: alertUuid
+            })
+        });
+
+        const body = await res.json();
+
+        if (!res.ok) {
+            botao.disabled = false;
+            mostrarAviso(body.message || "Não foi possível concluir o alerta.", "warning");
+            return;
+        }
+
+        mostrarAviso(body.message, "success");
+        getAlerts();
+    } catch (erro) {
+        console.error(erro);
+        botao.disabled = false;
+        mostrarAviso("Erro ao concluir o alerta.", "error");
+    }
+}
+
+let graficoRanking = null;
+
+const corCritico = "#f44336";
+const corAtencao = "#ffd54f";
+
+const pluginNumeroNasBarras = {
+    id: "numeroNasBarras",
+    afterDatasetsDraw(chart) {
+        const ctx = chart.ctx;
+        const datasets = chart.data.datasets;
+
+        ctx.save();
+        ctx.font = "bold 12px monospace";
+        ctx.textBaseline = "middle";
+
+        for (let d = 0; d < datasets.length; d++) {
+            const barras = chart.getDatasetMeta(d).data;
+            ctx.textAlign = "center";
+            ctx.fillStyle = d === 0 ? "#ffffff" : "#1e293b";
+
+            for (let i = 0; i < barras.length; i++) {
+                const valor = datasets[d].data[i];
+                const largura = Math.abs(barras[i].x - barras[i].base);
+                if (valor > 0 && largura >= 18) {
+                    ctx.fillText(valor, (barras[i].x + barras[i].base) / 2, barras[i].y);
+                }
+            }
+        }
+
+        ctx.font = "bold 14px monospace";
+        ctx.fillStyle = "#1e293b";
+        ctx.textAlign = "left";
+
+        for (let i = 0; i < chart.data.labels.length; i++) {
+            let fimDaBarra = 0;
+            let total = 0;
+            for (let d = 0; d < datasets.length; d++) {
+                const barra = chart.getDatasetMeta(d).data[i];
+                fimDaBarra = Math.max(fimDaBarra, barra.x);
+                total += datasets[d].data[i];
+            }
+            ctx.fillText(total, fimDaBarra + 6, chart.getDatasetMeta(0).data[i].y);
+        }
+        ctx.restore();
+    }
+};
+
+function renderRanking(ranking) {
+    const canvas = document.getElementById("ranking-grafico");
+    const vazio = document.getElementById("ranking-vazio");
+
+    if (canvas === null || vazio === null || typeof Chart === "undefined") {
+        return;
+    }
+
+    const nomes = [];
+    const criticos = [];
+    const atencao = [];
+
+    for (let i = 0; i < ranking.length; i++) {
+        nomes.push(ranking[i].instancia);
+        criticos.push(Number(ranking[i].criticos));
+        atencao.push(Number(ranking[i].atencao));
+    }
+
+    if (ranking.length === 0) {
+        vazio.style.display = "flex";
+    } else {
+        vazio.style.display = "none";
+    }
+
+    if (graficoRanking === null) {
+        graficoRanking = new Chart(canvas, {
+            type: "bar",
+            data: {
+                labels: nomes,
+                datasets: [
+                    { label: "Crítico", data: criticos, backgroundColor: corCritico, barPercentage: 0.6 },
+                    { label: "Atenção", data: atencao, backgroundColor: corAtencao, barPercentage: 0.6 }
+                ]
+            },
+            options: {
+                indexAxis: "y",
+                maintainAspectRatio: false,
+                layout: { padding: { right: 24 } },
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { display: false, stacked: true, beginAtZero: true },
+                    y: {
+                        stacked: true,
+                        grid: { display: false },
+                        border: { display: false },
+                        ticks: {
+                            callback: function (valor) {
+                                const nome = this.getLabelForValue(valor);
+                                if (nome.length > 16) {
+                                    return nome.slice(0, 15) + "…";
+                                }
+                                return nome;
+                            }
+                        }
+                    }
+                }
+            },
+            plugins: [pluginNumeroNasBarras]
+        });
+    } else {
+        graficoRanking.data.labels = nomes;
+        graficoRanking.data.datasets[0].data = criticos;
+        graficoRanking.data.datasets[1].data = atencao;
+        graficoRanking.update();
+    }
+}
+
+async function getRanking() {
+    const token = sessionStorage.getItem("JWT_TOKEN");
+    if (!token) {
+        return;
+    }
+
+    try {
+        const res = await fetch(API_BASE + "/alerts/ranking", {
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + token
+            }
+        });
+
+        const body = await res.json();
+
+        if (!res.ok) {
+            mostrarAviso(body.message || "Erro ao buscar o ranking", "warning");
+            return;
+        }
+
+        renderRanking(body.data);
+    } catch (erro) {
+        console.error(erro);
+        mostrarAviso("Erro ao carregar o ranking.", "error");
+    }
+}
 
 function criarBadgeSeveridade(prioridade) {
     if (prioridade === 3) {
@@ -276,17 +438,19 @@ function criarBadgeSeveridade(prioridade) {
     if (prioridade === 2) {
         return `<span class="inline-flex items-center justify-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-600 border border-amber-500 rounded-xl font-medium text-[10px]"><i class="ph-fill ph-circle text-[6px]"></i>Atenção</span>`;
     }
-    return `<span class="inline-flex items-center justify-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-600 border border-slate-400 rounded-xl font-medium text-[10px]"><i class="ph-fill ph-circle text-[6px]"></i>Baixo</span>`;
+    return "—";
 }
 
-function criarBadgeStatus(resolvido) {
-    if (resolvido) {
+function criarBadgeStatus(status) {
+    if (status === 0) {
         return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-green-100 text-green-800 border border-green-800 rounded-xl font-medium">Resolvido</span>`;
     }
-    return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-blue-100 text-blue-800 border border-blue-800 rounded-xl font-medium">Ativo</span>`;
+    if (status === 1) {
+        return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-amber-100 text-amber-600 border border-amber-500 rounded-xl font-medium">Em trabalho</span>`;
+    }
+    return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-pink-100 text-red-700 border border-red-700 rounded-xl font-medium">Pendente</span>`;
 }
 
-// select com todos os usuários da empresa
 function criarSelectUsuarios(alertUuid, classes) {
     let html = `<select onchange="resolverAlerta('${alertUuid}', this)" class="${classes}">`;
     html += '<option value="">Selecionar</option>';
@@ -299,10 +463,12 @@ function criarSelectUsuarios(alertUuid, classes) {
     return html;
 }
 
-// se não tem responsável, quem resolveu foi o sistema
 function pegarNomeResponsavel(alerta) {
     if (!alerta.resolvido_por) {
-        return "Resolvido pelo sistema";
+        if (alerta.status === 0) {
+            return "Resolvido pelo sistema";
+        }
+        return "—";
     }
 
     for (let i = 0; i < listaUsuarios.length; i++) {
@@ -325,18 +491,24 @@ function renderAlerts(alertas) {
         const resolvido = alerta.status === 0;
 
         const criadoEm = formatarDataHora(alerta.criado_em);
-        const resolvidoEm = resolvido ? formatarDataHora(alerta.data_hora_resolvido) : "—";
+        let resolvidoEm = "—";
+        if (resolvido) {
+            resolvidoEm = formatarDataHora(alerta.data_hora_resolvido);
+        }
+        if (alerta.status === 1) {
+            resolvidoEm = `<button onclick="concluirAlerta('${alerta.uuid}', this)" class="bg-green-100 text-green-800 border border-green-800 rounded-lg px-3 py-1 text-xs font-medium cursor-pointer hover:bg-green-200">Concluir</button>`;
+        }
         const instancia = alerta.instancia || "—";
         const componente = alerta.componente || "—";
         const valor = alerta.valor_detectado === null ? "—" : alerta.valor_detectado;
         const limite = alerta.limite_maximo === null ? "—" : alerta.limite_maximo;
 
         const badgeSeveridade = criarBadgeSeveridade(alerta.prioridade);
-        const badgeStatus = criarBadgeStatus(resolvido);
+        const badgeStatus = criarBadgeStatus(alerta.status);
 
         let responsavelCard;
         let responsavelLinha;
-        if (resolvido) {
+        if (alerta.status !== 2) {
             const nome = pegarNomeResponsavel(alerta);
             responsavelCard = `<span>${nome}</span>`;
             responsavelLinha = `<div class="col-span-1 text-center leading-tight">${nome}</div>`;
@@ -347,7 +519,6 @@ function renderAlerts(alertas) {
                </div>`;
         }
 
-        // card (celular)
         cardsHtml += `
             <div class="bg-slate-50 border border-blue-900 rounded-2xl p-4 shadow-sm flex flex-col gap-3 text-xs text-slate-700">
                 <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
@@ -387,7 +558,6 @@ function renderAlerts(alertas) {
             </div>
         `;
 
-        // linha da tabela (computador)
         linhasHtml += `
             <div class="grid grid-cols-12 gap-2 py-4 text-xs items-center text-slate-700">
                 <div class="col-span-2 break-words leading-tight">${criadoEm}</div>
@@ -407,8 +577,6 @@ function renderAlerts(alertas) {
     tableBody.innerHTML = linhasHtml;
 }
 
-// ---------- quando a página abre ----------
-
 document.addEventListener("DOMContentLoaded", function () {
     const idsFiltros = [
         "filtro-data",
@@ -419,16 +587,13 @@ document.addEventListener("DOMContentLoaded", function () {
         "filtro-resolvido-por"
     ];
 
-    // quando mudar qualquer filtro, busca os alertas de novo
     for (let i = 0; i < idsFiltros.length; i++) {
         document.getElementById(idsFiltros[i]).addEventListener("change", getAlerts);
     }
 
     getAlerts();
 
-    // atualiza sozinho a cada 30 segundos
     setInterval(function () {
-        // não atualiza se a pessoa estiver com um select aberto
         if (document.activeElement.tagName === "SELECT") {
             return;
         }
