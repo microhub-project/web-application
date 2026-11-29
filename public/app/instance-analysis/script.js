@@ -743,6 +743,7 @@ const aplicarLimitesNoGrafico = (card) => {
     : false;
 };
 
+
 const getAlerts = async () => {
   const token = sessionStorage.getItem('JWT_TOKEN');
   const userData = getUserSession();
@@ -776,11 +777,24 @@ const getAlerts = async () => {
       return showToast(body.message || "Erro interno do servidor", "error");
     }
 
-    alertas = Array.isArray(body.data) ? body.data : (body.data?.alerts || []);
+    if (!response.ok) {
+      return showToast(body.message || "Erro ao carregar alertas", "error");
+    }
+
+    if (Array.isArray(body.data)) {
+      alertas = body.data;
+    } else if (Array.isArray(body.data?.alerts)) {
+      alertas = body.data.alerts;
+    } else {
+      console.error("Formato inesperado dos alertas:", body);
+      alertas = [];
+    }
+
     mostrarInstancias();
     mostrarAlertas();
+
   } catch (e) {
-    console.error(e);
+    console.error("Erro ao buscar alertas:", e);
     showToast("Algo deu errado ao carregar os alertas.", "error");
   }
 };
