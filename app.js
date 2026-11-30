@@ -47,7 +47,7 @@ app.use("/finance-individual", financeIndividualRouter);
 app.use("/dashboard", dashboardRouter);
 app.use("/reports", reportsRouter);
 
-app.listen(PORTA_APP, function () {
+app.listen(PORTA_APP,"0.0.0.0", function () {
   console.log(`
                %%%%%%%                            
              %%%%%%%%%%%                          
