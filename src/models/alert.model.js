@@ -1,6 +1,6 @@
 import database from "../database/config.js";
 
-const getAll = async (empresa_uuid, filters = {}) => {
+async function getAll(empresa_uuid, filters = {}) {
   let query = `
     SELECT
       BIN_TO_UUID(a.uuid) AS uuid,
@@ -19,16 +19,12 @@ const getAll = async (empresa_uuid, filters = {}) => {
     JOIN instancia_tem_componente itc
       ON a.instancia_tem_componente_componente_uuid = itc.componente_uuid
      AND a.instancia_tem_componente_instancia_uuid = itc.instancia_uuid
-    JOIN instancia i
-      ON itc.instancia_uuid = i.uuid
-    JOIN microsservico m
-      ON i.microsservico_uuid = m.uuid
-    JOIN componente c
-      ON itc.componente_uuid = c.uuid
+    JOIN instancia i ON i.uuid = itc.instancia_uuid
+    JOIN microsservico m ON m.uuid = i.microsservico_uuid
+    JOIN componente c ON c.uuid = itc.componente_uuid
     WHERE m.empresa_uuid = UUID_TO_BIN(?)
       AND i.deletado_em IS NULL
-      AND a.prioridade IN (1, 2)
-  `;
+      AND a.prioridade IN (1, 2)`;
 
   const params = [empresa_uuid];
 
@@ -66,39 +62,40 @@ const getAll = async (empresa_uuid, filters = {}) => {
 
   const alerts = await database.execute(query, params);
 
-  const usuarios = await database.execute(
-    `SELECT BIN_TO_UUID(uuid) AS uuid, nome
-     FROM usuario
-     WHERE empresa_uuid = UUID_TO_BIN(?) AND deletado_em IS NULL
-     ORDER BY nome ASC`,
-    [empresa_uuid]
-  );
+  const queryUsuarios = `
+    SELECT
+      BIN_TO_UUID(uuid) AS uuid,
+      nome
+    FROM usuario
+    WHERE empresa_uuid = UUID_TO_BIN(?)
+      AND deletado_em IS NULL
+    ORDER BY nome ASC;`;
 
-  return {
-    alerts,
-    usuarios
-  };
-};
+  const usuarios = await database.execute(queryUsuarios, [empresa_uuid]);
 
-const getResumoAlertas = async (empresa_uuid) => {
+  return { alerts, usuarios };
+}
+
+async function getResumoAlertas(empresa_uuid) {
+  // ALTERADO: ativos = pendente (1) + em trabalho (2); resolvido = 3
   const query = `
     SELECT
-      COUNT(CASE WHEN a.status IN (2, 3) AND a.prioridade = 2 THEN a.uuid END) AS criticos_ativos,
-      COUNT(CASE WHEN a.status IN (2, 3) AND a.prioridade = 1 THEN a.uuid END) AS atencao_ativos,
-      COUNT(CASE WHEN a.status = 1 AND DATE(a.data_hora_resolvido) = CURDATE() THEN a.uuid END) AS resolvidos_hoje
+      COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 2 THEN a.uuid END) AS criticos_ativos,
+      COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 1 THEN a.uuid END) AS atencao_ativos,
+      COUNT(CASE WHEN a.status = 3 AND DATE(a.data_hora_resolvido) = CURDATE() THEN a.uuid END) AS resolvidos_hoje
     FROM alerta a
     JOIN instancia i ON i.uuid = a.instancia_tem_componente_instancia_uuid
     JOIN microsservico m ON m.uuid = i.microsservico_uuid
     WHERE m.empresa_uuid = UUID_TO_BIN(?)
       AND i.deletado_em IS NULL
-      AND a.prioridade IN (1, 2);
-  `;
+      AND a.prioridade IN (1, 2);`;
 
   const rows = await database.execute(query, [empresa_uuid]);
   return rows[0];
-};
+}
 
-const alterResponsavel = async (responsavel, empresa_uuid, uuid) => {
+async function alterResponsavel(responsavel, empresa_uuid, uuid) {
+  // ALTERADO: só atribui alerta pendente (1) e passa para em trabalho (2)
   const query = `
     UPDATE alerta
     SET
@@ -106,24 +103,24 @@ const alterResponsavel = async (responsavel, empresa_uuid, uuid) => {
       responsavel = UUID_TO_BIN(?),
       empresa_uuid = UUID_TO_BIN(?)
     WHERE uuid = UUID_TO_BIN(?)
-      AND status = 3
+      AND status = 1
       AND instancia_tem_componente_instancia_uuid IN (
         SELECT i.uuid
         FROM instancia i
-        JOIN microsservico m ON i.microsservico_uuid = m.uuid
+        JOIN microsservico m ON m.uuid = i.microsservico_uuid
         WHERE m.empresa_uuid = UUID_TO_BIN(?)
           AND i.deletado_em IS NULL
-      );
-  `;
-  const result = await database.execute(query, [responsavel, empresa_uuid, uuid, empresa_uuid]);
-  return result;
-};
+      );`;
 
-const concluirAlerta = async (empresa_uuid, uuid) => {
+  return await database.execute(query, [responsavel, empresa_uuid, uuid, empresa_uuid]);
+}
+
+async function concluirAlerta(empresa_uuid, uuid) {
+  // ALTERADO: conclui alerta em trabalho (2) e passa para resolvido (3)
   const query = `
     UPDATE alerta
     SET
-      status = 1,
+      status = 3,
       data_hora_resolvido = CURRENT_TIMESTAMP()
     WHERE uuid = UUID_TO_BIN(?)
       AND status = 2
@@ -131,16 +128,16 @@ const concluirAlerta = async (empresa_uuid, uuid) => {
       AND instancia_tem_componente_instancia_uuid IN (
         SELECT i.uuid
         FROM instancia i
-        JOIN microsservico m ON i.microsservico_uuid = m.uuid
+        JOIN microsservico m ON m.uuid = i.microsservico_uuid
         WHERE m.empresa_uuid = UUID_TO_BIN(?)
           AND i.deletado_em IS NULL
-      );
-  `;
-  const result = await database.execute(query, [uuid, empresa_uuid]);
-  return result;
-};
+      );`;
 
-const getRanking = async (empresa_uuid) => {
+  return await database.execute(query, [uuid, empresa_uuid]);
+}
+
+async function getRanking(empresa_uuid) {
+  // ALTERADO: resolvido = 3
   const query = `
     SELECT
       BIN_TO_UUID(u.uuid) AS uuid,
@@ -148,26 +145,25 @@ const getRanking = async (empresa_uuid) => {
       COUNT(a.uuid) AS total
     FROM alerta a
     JOIN usuario u
-      ON a.responsavel = u.uuid
-     AND a.empresa_uuid = u.empresa_uuid
-    WHERE a.status = 1
+      ON u.uuid = a.responsavel
+     AND u.empresa_uuid = a.empresa_uuid
+    WHERE a.status = 3
       AND a.responsavel IS NOT NULL
       AND a.prioridade IN (1, 2)
       AND a.data_hora_resolvido >= DATE_SUB(NOW(), INTERVAL 31 DAY)
       AND a.instancia_tem_componente_instancia_uuid IN (
         SELECT i.uuid
         FROM instancia i
-        JOIN microsservico m ON i.microsservico_uuid = m.uuid
+        JOIN microsservico m ON m.uuid = i.microsservico_uuid
         WHERE m.empresa_uuid = UUID_TO_BIN(?)
           AND i.deletado_em IS NULL
       )
     GROUP BY u.uuid, u.nome
     ORDER BY total DESC, u.nome ASC
-    LIMIT 3;
-  `;
-  const ranking = await database.execute(query, [empresa_uuid]);
-  return ranking;
-};
+    LIMIT 3;`;
+
+  return await database.execute(query, [empresa_uuid]);
+}
 
 export default {
   getAll,

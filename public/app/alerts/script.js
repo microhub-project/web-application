@@ -103,9 +103,9 @@ function preencherFiltros(alertas) {
             { valor: "1", texto: "Atenção" }
         ]);
         preencherSelect("filtro-status", [
-            { valor: "3", texto: "Pendente" },
+            { valor: "1", texto: "Pendente" },
             { valor: "2", texto: "Em trabalho" },
-            { valor: "1", texto: "Resolvido" }
+            { valor: "3", texto: "Resolvido" }
         ]);
         filtrosEstaticosPreenchidos = true;
     }
@@ -296,7 +296,7 @@ function criarBadgeSeveridade(prioridade) {
 
 function criarBadgeStatus(status) {
     const valor = Number(status);
-    if (valor === 1) {
+    if (valor === 3) {
         return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-green-100 text-green-800 border border-green-800 rounded-xl font-medium">Resolvido</span>`;
     }
     if (valor === 2) {
@@ -319,11 +319,11 @@ function criarSelectUsuarios(alertUuid, classes) {
 
 function pegarNomeResponsavel(alerta) {
     if (!alerta.resolvido_por) {
-        if (Number(alerta.status) === 1) {
+            if (Number(alerta.status) === 3) {
             return "Resolvido pelo sistema";
         }
-        return "—";
-    }
+            return "—";
+        }
 
     for (let i = 0; i < listaUsuarios.length; i++) {
         if (listaUsuarios[i].uuid === alerta.resolvido_por) {
@@ -361,8 +361,8 @@ function renderAlerts(alertas) {
 
     for (let i = 0; i < alertas.length; i++) {
         const alerta = alertas[i];
-        const status = Number(alerta.status);
-        const resolvido = status === 1;
+const status = Number(alerta.status);
+const resolvido = status === 3;
 
         const criadoEm = formatarDataHora(alerta.criado_em);
         let resolvidoEm = "—";
@@ -382,8 +382,8 @@ function renderAlerts(alertas) {
 
         let responsavelCard;
         let responsavelLinha;
-        if (status !== 3) {
-            const nome = escapeHtml(pegarNomeResponsavel(alerta));
+if (status !== 1) {
+                const nome = escapeHtml(pegarNomeResponsavel(alerta));
             responsavelCard = `<span>${nome}</span>`;
             responsavelLinha = `<div class="col-span-1 text-center leading-tight">${nome}</div>`;
         } else {
