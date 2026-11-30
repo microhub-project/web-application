@@ -58,8 +58,8 @@ async function getTotalAlertas(empresa_uuid) {
   let query = `SELECT COUNT(*) AS total
     FROM microhub.alerta
     WHERE empresa_uuid = UUID_TO_BIN('${empresa_uuid}')
-    AND MONTH(NOW())
-    AND YEAR(NOW());`
+    AND criado_em >= DATE_FORMAT(NOW(), '%Y-%m-01')
+    AND criado_em <  DATE_FORMAT(NOW(), '%Y-%m-01') + INTERVAL 1 MONTH;`
 
     return await database.execute(query)
 }
