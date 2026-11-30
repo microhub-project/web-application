@@ -566,7 +566,7 @@ const renderizarDetalhes = (instance) => {
                 Status da instância
             </div>
 
-            <div class="text-4xl font-bold max-md:text-2xl ${status.classe.split(" ")[1]}">
+            <div class="text-2xl font-bold max-md:text-2xl ${status.classe.split(" ")[1]}">
                 ${status.texto}
             </div>
 
