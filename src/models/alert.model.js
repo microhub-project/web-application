@@ -83,9 +83,9 @@ const getAll = async (empresa_uuid, filters = {}) => {
 const getResumoAlertas = async (empresa_uuid) => {
   const query = `
     SELECT
-      COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 2 THEN a.uuid END) AS criticos_ativos,
-      COUNT(CASE WHEN a.status IN (1, 2) AND a.prioridade = 1 THEN a.uuid END) AS atencao_ativos,
-      COUNT(CASE WHEN a.status = 0 AND DATE(a.data_hora_resolvido) = CURDATE() THEN a.uuid END) AS resolvidos_hoje
+      COUNT(CASE WHEN a.status IN (2, 3) AND a.prioridade = 2 THEN a.uuid END) AS criticos_ativos,
+      COUNT(CASE WHEN a.status IN (2, 3) AND a.prioridade = 1 THEN a.uuid END) AS atencao_ativos,
+      COUNT(CASE WHEN a.status = 1 AND DATE(a.data_hora_resolvido) = CURDATE() THEN a.uuid END) AS resolvidos_hoje
     FROM alerta a
     JOIN instancia i ON i.uuid = a.instancia_tem_componente_instancia_uuid
     JOIN microsservico m ON m.uuid = i.microsservico_uuid
@@ -102,11 +102,11 @@ const alterResponsavel = async (responsavel, empresa_uuid, uuid) => {
   const query = `
     UPDATE alerta
     SET
-      status = 1,
+      status = 2,
       responsavel = UUID_TO_BIN(?),
       empresa_uuid = UUID_TO_BIN(?)
     WHERE uuid = UUID_TO_BIN(?)
-      AND status = 2
+      AND status = 3
       AND instancia_tem_componente_instancia_uuid IN (
         SELECT i.uuid
         FROM instancia i
@@ -123,10 +123,10 @@ const concluirAlerta = async (empresa_uuid, uuid) => {
   const query = `
     UPDATE alerta
     SET
-      status = 0,
+      status = 1,
       data_hora_resolvido = CURRENT_TIMESTAMP()
     WHERE uuid = UUID_TO_BIN(?)
-      AND status = 1
+      AND status = 2
       AND responsavel IS NOT NULL
       AND instancia_tem_componente_instancia_uuid IN (
         SELECT i.uuid
@@ -150,7 +150,7 @@ const getRanking = async (empresa_uuid) => {
     JOIN usuario u
       ON a.responsavel = u.uuid
      AND a.empresa_uuid = u.empresa_uuid
-    WHERE a.status = 0
+    WHERE a.status = 1
       AND a.responsavel IS NOT NULL
       AND a.prioridade IN (1, 2)
       AND a.data_hora_resolvido >= DATE_SUB(NOW(), INTERVAL 31 DAY)

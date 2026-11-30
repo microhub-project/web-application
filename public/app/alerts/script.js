@@ -103,9 +103,9 @@ function preencherFiltros(alertas) {
             { valor: "1", texto: "Atenção" }
         ]);
         preencherSelect("filtro-status", [
-            { valor: "2", texto: "Pendente" },
-            { valor: "1", texto: "Em trabalho" },
-            { valor: "0", texto: "Resolvido" }
+            { valor: "3", texto: "Pendente" },
+            { valor: "2", texto: "Em trabalho" },
+            { valor: "1", texto: "Resolvido" }
         ]);
         filtrosEstaticosPreenchidos = true;
     }
@@ -296,10 +296,10 @@ function criarBadgeSeveridade(prioridade) {
 
 function criarBadgeStatus(status) {
     const valor = Number(status);
-    if (valor === 0) {
+    if (valor === 1) {
         return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-green-100 text-green-800 border border-green-800 rounded-xl font-medium">Resolvido</span>`;
     }
-    if (valor === 1) {
+    if (valor === 2) {
         return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-amber-100 text-amber-600 border border-amber-500 rounded-xl font-medium">Em trabalho</span>`;
     }
     return `<span class="inline-flex items-center justify-center shrink-0 px-2.5 py-0.5 bg-pink-100 text-red-700 border border-red-700 rounded-xl font-medium">Pendente</span>`;
@@ -319,7 +319,7 @@ function criarSelectUsuarios(alertUuid, classes) {
 
 function pegarNomeResponsavel(alerta) {
     if (!alerta.resolvido_por) {
-        if (Number(alerta.status) === 0) {
+        if (Number(alerta.status) === 1) {
             return "Resolvido pelo sistema";
         }
         return "—";
@@ -362,14 +362,14 @@ function renderAlerts(alertas) {
     for (let i = 0; i < alertas.length; i++) {
         const alerta = alertas[i];
         const status = Number(alerta.status);
-        const resolvido = status === 0;
+        const resolvido = status === 1;
 
         const criadoEm = formatarDataHora(alerta.criado_em);
         let resolvidoEm = "—";
         if (resolvido) {
             resolvidoEm = formatarDataHora(alerta.data_hora_resolvido);
         }
-        if (status === 1) {
+        if (status === 2) {
             resolvidoEm = `<button onclick="concluirAlerta('${escapeHtml(alerta.uuid)}', this)" class="bg-green-100 text-green-800 border border-green-800 rounded-lg px-3 py-1 text-xs font-medium cursor-pointer hover:bg-green-200">Concluir</button>`;
         }
         const instancia = escapeHtml(alerta.instancia || "—");
@@ -382,7 +382,7 @@ function renderAlerts(alertas) {
 
         let responsavelCard;
         let responsavelLinha;
-        if (status !== 2) {
+        if (status !== 3) {
             const nome = escapeHtml(pegarNomeResponsavel(alerta));
             responsavelCard = `<span>${nome}</span>`;
             responsavelLinha = `<div class="col-span-1 text-center leading-tight">${nome}</div>`;
