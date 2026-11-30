@@ -80,7 +80,7 @@ LOCK TABLES `componente` WRITE;
 /*!40000 ALTER TABLE `componente` DISABLE KEYS */;
 INSERT INTO `componente` (`uuid`, `nome`, `nome_tecnico`, `unidade_medida`) VALUES 
 (0x196D04B2A9764DA5A2E82CCCB42CB0AC,'Porcentagem de uso de memória RAM','ram_percent','%'),
-(0x3EEF27B6B3E346B39A2ADF7C1CE09037,'Quantidade de processos','processes_qtd','processos'),
+(0x3EEF27B6B3E346B39A2ADF7C1CE09037,'Quantidade de processos','processes_qtd','qtd'),
 (0x40A9DE89D4274C6DA7D21E4F4889B661,'Tráfego de bytes de download','download_traffic','Mbps'),
 (0x5ACF74F97E8F46A2853A56FA6C6EC1E2,'Espaço livre no disco','disk','GiB'),
 (0x6379189DAEC347DC8EFA9DAADD23D36D,'Porcentagem de uso de memória SWAP','swap_memory_percent','%'),
