@@ -305,7 +305,7 @@ const loadAllMetrics = () => {
   aplicarAlertaCard('download', ult(download_valor), lim('download').max, lim('download').min, ult(download_valor));
   aplicarAlertaCard('cpu_frequency', ult(cpu_frequency_valor), lim('cpu_frequency').max, lim('cpu_frequency').min, ult(cpu_frequency_valor));
   aplicarAlertaCard('disk', ult(disk_valor), lim('disk').max, lim('disk').min, ult(disk_valor));
-  aplicarAlertaCard('processos', ult(processos_valor), lim('processos').max, lim('processos').min, ult(processos_valor));
+  aplicarAlertaCard('processos', ult(processos_valor), lim('processos').max, lim('processos').min, `${ult(processos_valor)} qtd`);
   aplicarAlertaCard('zumbi', ult(zumbi_valor), lim('zumbi').max, lim('zumbi').min, ult(zumbi_valor) + "%");
   aplicarAlertaCard('swap', ult(swap_valor), lim('swap').max, lim('swap').min, ult(swap_valor) + "%");
 };
@@ -920,13 +920,24 @@ const mostrarInstancias = () => {
     const st = statusDaInstancia(i.uuid);
     const selecionada = instanciaSelecionada && instanciaSelecionada.uuid === i.uuid;
     return `
-      <tr data-uuid="${escapeHtml(i.uuid)}" aria-selected="${selecionada ? 'true' : 'false'}" class="cursor-pointer transition-colors duration-150 ${selecionada? 'bg-blue-100 border-l-2 border-blue-900 hover:bg-blue-200': 'hover:bg-slate-200'}">
-        <td class="px-2 py-3">${escapeHtml(i.nome || i.endereco_mac)}</td>
+      <tr data-uuid="${escapeHtml(i.uuid)}"
+        aria-selected="${selecionada ? 'true' : 'false'}"
+        class="cursor-pointer transition-colors duration-150 ${
+          selecionada ? 'bg-blue-100 hover:bg-blue-200' : 'hover:bg-slate-200'
+        }">
+        <td class="px-2 py-3 ${
+          selecionada ? 'border-l-2 border-blue-900' : 'border-l-2 border-transparent'
+        }">
+            ${escapeHtml(i.nome || i.endereco_mac)}
+        </td>
         <td class="px-2 py-3">${escapeHtml(i.microsservico)}</td>
-        <td class="px-2 py-3 text-center"><span
-            class="inline-flex items-center gap-1 rounded-full border ${st.borda} px-2 py-0.5"><span
-                class="size-1.5 rounded-full ${st.ponto}"></span>${st.texto}</span></td>
-      </tr>`;
+        <td class="px-2 py-3 text-center">
+            <span class="inline-flex items-center gap-1 rounded-full border ${st.borda} px-2 py-0.5">
+                <span class="size-1.5 rounded-full ${st.ponto}"></span>
+                ${st.texto}
+            </span>
+        </td>
+    </tr>`;
   }).join('');
 };
 
