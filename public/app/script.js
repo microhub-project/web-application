@@ -245,7 +245,10 @@ function renderizarCardCarga(carga) {
   const valor = document.getElementById('valor-carga');
   const status = document.getElementById('status-carga');
   const barra = document.getElementById('barra-carga');
+  const rodape = document.getElementById('rodape-carga');
 
+  rodape.classList.remove('bg-red-100', 'text-red-700', 'border-red-300', 'bg-green-100', 'text-green-700', 'border-green-300');
+  rodape.classList.add('bg-slate-200', 'text-slate-600', 'border-slate-300');
   card.classList.remove('bg-red-50', 'border-red-700', 'text-red-700');
   card.classList.add('bg-blue-50', 'border-blue-900', 'text-blue-900');
   valor.classList.remove('text-slate-400', 'text-red-700', 'text-green-700');
@@ -277,12 +280,16 @@ function renderizarCardCarga(carga) {
     barra.classList.add('bg-red-600');
     card.classList.remove('bg-blue-50', 'border-blue-900', 'text-blue-900');
     card.classList.add('bg-red-50', 'border-red-700', 'text-red-700');
+    rodape.classList.remove('bg-slate-200', 'text-slate-600', 'border-slate-300');
+    rodape.classList.add('bg-red-100', 'text-red-700', 'border-red-300');
   } else {
     status.innerHTML = '<i class="ph-bold ph-check-circle"></i> Dentro da capacidade';
     status.classList.remove('text-slate-600');
     status.classList.add('text-green-700');
     valor.classList.add('text-green-700');
     barra.classList.add('bg-green-600');
+    rodape.classList.remove('bg-slate-200', 'text-slate-600', 'border-slate-300');
+    rodape.classList.add('bg-green-100', 'text-green-700', 'border-green-300');
   }
 }
 
